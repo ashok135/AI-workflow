@@ -1,69 +1,117 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useCallback, useEffect, useState } from "react";
+import OfficeScene from "@/components/three/OfficeScene";
+import TopBar from "@/components/hud/TopBar";
+import InspectorPanel from "@/components/hud/InspectorPanel";
+import BottomDock from "@/components/hud/BottomDock";
+import type { NodeId, WorkforceStatus } from "@/types/workforce";
+
+export default function HomePage() {
+  const [data, setData] = useState<WorkforceStatus | null>(null);
+  const [selectedId, setSelectedId] = useState<NodeId>("vm1");
+  const [focusTarget, setFocusTarget] = useState<NodeId | "all">("all");
+  const [focusTrigger, setFocusTrigger] = useState(0);
+  const [zoomSignal, setZoomSignal] = useState(0);
+  const [autoRotate, setAutoRotate] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const poll = async () => {
+      try {
+        const res = await fetch("/api/status", { cache: "no-store" });
+        if (res.ok && active) {
+          setData(await res.json());
+        }
+      } catch {
+        // Ignore transient network errors
+      }
+    };
+    poll();
+    const timer = setInterval(poll, 5000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, []);
+
+  const handleFocus = useCallback((target: NodeId | "all") => {
+    if (target !== "all") setSelectedId(target);
+    setFocusTarget(target);
+    setFocusTrigger((n) => n + 1);
+  }, []);
+
+  const handleSearch = useCallback(
+    (q: string) => {
+      setSearchQuery(q);
+      const low = q.toLowerCase().trim();
+      if (!low) return;
+      if (low.includes("boss") || low.includes("ashok")) handleFocus("boss");
+      else if (low.includes("nila") || low.includes("vm1") || low.includes("manager")) handleFocus("vm1");
+      else if (low.includes("video") || low.includes("edit") || low.includes("reach") || low.includes("vm2")) handleFocus("vm2");
+      else if (low.includes("you") || low.includes("script") || low.includes("research") || low.includes("vm3")) handleFocus("vm3");
+    },
+    [handleFocus]
+  );
+
+  const online = data?.vms.filter((v) => v.status === "online").length ?? 0;
+  const vm2 = data?.vms.find((v) => v.id === "vm2");
+  const vm3 = data?.vms.find((v) => v.id === "vm3");
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <main className="relative w-screen h-screen overflow-hidden">
+      <OfficeScene
+        data={data}
+        selectedId={selectedId}
+        focusTarget={focusTarget}
+        focusTrigger={focusTrigger}
+        zoomSignal={zoomSignal}
+        autoRotate={autoRotate}
+        onSelect={handleFocus}
+      />
+
+      <TopBar data={data} searchQuery={searchQuery} onSearch={handleSearch} onFocus={handleFocus} />
+
+      {/* Top-left KPI Cards */}
+      <div className="fixed top-[72px] left-4 z-15 hidden md:flex gap-2.5 pointer-events-none">
+        <button onClick={() => handleFocus("all")} className="glass pointer-events-auto flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl min-w-[165px] cursor-pointer hover:-translate-y-0.5 transition text-left">
+          <span className="w-8 h-8 rounded-xl bg-blue-100 text-blue-600 grid place-items-center text-sm">🤖</span>
+          <div>
+            <div className="text-[11px] text-slate-500 font-medium">Active Agents</div>
+            <div className="text-base font-extrabold text-slate-900">{online} / {data?.vms.length ?? 3}</div>
+            <div className="text-[10px] text-emerald-600 font-semibold">Live SSH Sync</div>
+          </div>
+        </button>
+
+        <button onClick={() => handleFocus("vm2")} className="glass pointer-events-auto flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl min-w-[165px] cursor-pointer hover:-translate-y-0.5 transition text-left">
+          <span className="w-8 h-8 rounded-xl bg-purple-100 text-purple-600 grid place-items-center text-sm">🎬</span>
+          <div>
+            <div className="text-[11px] text-slate-500 font-medium">Video Editor</div>
+            <div className="text-base font-extrabold text-slate-900">ReachMora</div>
+            <div className="text-[10px] text-purple-600 font-semibold">{vm2?.activity === "working" ? `${vm2.progress}% Rendering` : vm2?.status ?? "..."}</div>
+          </div>
+        </button>
+
+        <button onClick={() => handleFocus("vm3")} className="glass pointer-events-auto flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl min-w-[165px] cursor-pointer hover:-translate-y-0.5 transition text-left">
+          <span className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-600 grid place-items-center text-sm">📈</span>
+          <div>
+            <div className="text-[11px] text-slate-500 font-medium">YouTube Mgr</div>
+            <div className="text-base font-extrabold text-slate-900">Strategy</div>
+            <div className="text-[10px] text-emerald-600 font-semibold">{vm3?.status ?? "..."}</div>
+          </div>
+        </button>
+      </div>
+
+      <InspectorPanel
+        data={data}
+        selectedId={selectedId}
+        onZoom={(dir) => setZoomSignal((prev) => (dir > 0 ? Math.abs(prev) + 1 : -(Math.abs(prev) + 1)))}
+        onToggleRotate={() => setAutoRotate((r) => !r)}
+        onReset={() => handleFocus("all")}
+      />
+
+      <BottomDock data={data} selectedId={selectedId} onSelect={handleFocus} />
+    </main>
   );
 }
