@@ -10,7 +10,7 @@ interface BottomDockProps {
 }
 
 export default function BottomDock({ data, selectedId, onSelect }: BottomDockProps) {
-  const vm1 = data?.vms.find((v) => v.id === "vm1");
+  const oracle = data?.vms.find((v) => v.id === "oracle");
   const vm2 = data?.vms.find((v) => v.id === "vm2");
   const vm3 = data?.vms.find((v) => v.id === "vm3");
 
@@ -28,10 +28,10 @@ export default function BottomDock({ data, selectedId, onSelect }: BottomDockPro
         <div className="grid grid-cols-5 gap-1.5 text-center">
           {[
             { num: "1", title: "Ashok", sub: "Boss Prompt", active: true },
-            { num: "2", title: "Nila (VM1)", sub: "Manager", active: vm1?.activity === "working" },
+            { num: "2", title: "Nila (Oracle)", sub: "24/7 Manager", active: oracle?.activity === "working" },
             { num: "3", title: "YT Mgr (VM3)", sub: "Research/Script", active: vm3?.activity === "working" },
-            { num: "4", title: "Editor (VM2)", sub: "ReachMora 2D", active: vm2?.activity === "working" },
-            { num: "5", title: "Deliver", sub: "1080p MP4", active: false },
+            { num: "4", title: "Editor (VM2)", sub: "2D/9:16 Render", active: vm2?.activity === "working" },
+            { num: "5", title: "Deliver", sub: "Telegram / YT", active: false },
           ].map((s) => (
             <div key={s.num}>
               <div

@@ -138,7 +138,7 @@ export default function OfficeScene({
   const flyRef = useRef<{ pos: THREE.Vector3; look: THREE.Vector3 } | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const seenSeqsRef = useRef<Set<number>>(new Set());
-  const spawnPacketRef = useRef<((id: "boss" | "vm2" | "vm3", dir: string) => void) | null>(null);
+  const spawnPacketRef = useRef<((id: "boss" | "vm1" | "vm2" | "vm3" | "vm4", dir: string) => void) | null>(null);
 
   useEffect(() => {
     dataRef.current = data;
@@ -162,11 +162,13 @@ export default function OfficeScene({
 
   useEffect(() => {
     const camTargets: Record<NodeId | "all", { pos: THREE.Vector3; look: THREE.Vector3 }> = {
-      all: { pos: new THREE.Vector3(18, 14.5, 21), look: new THREE.Vector3(0, 1.2, 0.8) },
-      boss: { pos: new THREE.Vector3(5.5, 7.2, 13.5), look: new THREE.Vector3(0, 1.2, 5.8) },
-      vm1: { pos: new THREE.Vector3(5.5, 7.2, 4.5), look: new THREE.Vector3(0, 1.2, -4.5) },
-      vm2: { pos: new THREE.Vector3(-1.5, 7.2, 9.5), look: new THREE.Vector3(-7.2, 1.2, 0.8) },
-      vm3: { pos: new THREE.Vector3(12.5, 7.2, 9.5), look: new THREE.Vector3(7.2, 1.2, 0.8) },
+      all: { pos: new THREE.Vector3(21, 16, 24), look: new THREE.Vector3(0, 1.2, 0.8) },
+      boss: { pos: new THREE.Vector3(5.5, 7.2, 14.5), look: new THREE.Vector3(0, 1.2, 7.2) },
+      oracle: { pos: new THREE.Vector3(5.5, 7.2, 4.5), look: new THREE.Vector3(0, 1.2, -3.8) },
+      vm1: { pos: new THREE.Vector3(-4.5, 7.2, 10.5), look: new THREE.Vector3(-9.5, 1.2, 3.8) },
+      vm2: { pos: new THREE.Vector3(-4.5, 7.2, 1.5), look: new THREE.Vector3(-9.5, 1.2, -4.2) },
+      vm3: { pos: new THREE.Vector3(14.5, 7.2, 1.5), look: new THREE.Vector3(9.5, 1.2, -4.2) },
+      vm4: { pos: new THREE.Vector3(14.5, 7.2, 10.5), look: new THREE.Vector3(9.5, 1.2, 3.8) },
     };
     flyRef.current = camTargets[focusTarget] ?? camTargets.all;
   }, [focusTarget, focusTrigger]);
@@ -351,18 +353,25 @@ export default function OfficeScene({
         );
         prop.add(star);
         prop.position.set(1.9, 1.65, -1.35);
-      } else if (kind === "vm1") {
+      } else if (kind === "oracle") {
         const globe = new THREE.Mesh(
           new THREE.IcosahedronGeometry(0.42, 1),
           new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true })
         );
         prop.add(globe);
         prop.position.set(1.9, 1.65, -1.35);
+      } else if (kind === "vm1") {
+        const briefcase = new THREE.Mesh(
+          new THREE.BoxGeometry(0.5, 0.36, 0.18),
+          new THREE.MeshStandardMaterial({ color: 0xf97316 })
+        );
+        prop.add(briefcase);
+        prop.position.set(1.9, 1.65, -1.35);
       } else if (kind === "vm2") {
         const reel = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.1, 10, 24), new THREE.MeshStandardMaterial({ color: 0xa855f7 }));
         prop.add(reel);
         prop.position.set(1.9, 1.65, -1.35);
-      } else {
+      } else if (kind === "vm3") {
         for (let b = 0; b < 3; b++) {
           const bar = new THREE.Mesh(
             new THREE.BoxGeometry(0.2, 0.35 + b * 0.25, 0.2),
@@ -372,6 +381,13 @@ export default function OfficeScene({
           prop.add(bar);
         }
         prop.position.set(1.9, 0.95, -1.35);
+      } else {
+        const cube = new THREE.Mesh(
+          new THREE.BoxGeometry(0.45, 0.45, 0.45),
+          new THREE.MeshBasicMaterial({ color: 0x06b6d4, wireframe: true })
+        );
+        prop.add(cube);
+        prop.position.set(1.9, 1.65, -1.35);
       }
       g.add(prop);
 
@@ -401,16 +417,18 @@ export default function OfficeScene({
     }
 
     const studios: Record<NodeId, StudioRig> = {
-      boss: makeAgentStudio("boss", 0, 5.8, 0x0f172a, 0xfbbf24, "boss", 0x0f172a, 0x0f172a),
-      vm1: makeAgentStudio("vm1", 0, -4.5, 0x2563eb, 0x38bdf8, "vm1", 0x1d4ed8, 0x1e293b),
-      vm2: makeAgentStudio("vm2", -7.2, 0.8, 0x7c3aed, 0xe879f9, "vm2", 0x6d28d9, 0x451a03),
-      vm3: makeAgentStudio("vm3", 7.2, 0.8, 0x059669, 0x34d399, "vm3", 0x047857, 0x0f172a),
+      boss: makeAgentStudio("boss", 0, 7.2, 0x0f172a, 0xfbbf24, "boss", 0x0f172a, 0x0f172a),
+      oracle: makeAgentStudio("oracle", 0, -3.8, 0x2563eb, 0x38bdf8, "oracle", 0x1d4ed8, 0x1e293b),
+      vm1: makeAgentStudio("vm1", -9.5, 3.8, 0xea580c, 0xfb923c, "vm1", 0xc2410c, 0x1e293b),
+      vm2: makeAgentStudio("vm2", -9.5, -4.2, 0x7c3aed, 0xe879f9, "vm2", 0x6d28d9, 0x451a03),
+      vm3: makeAgentStudio("vm3", 9.5, -4.2, 0x059669, 0x34d399, "vm3", 0x047857, 0x0f172a),
+      vm4: makeAgentStudio("vm4", 9.5, 3.8, 0x0891b2, 0x22d3ee, "vm4", 0x0e7490, 0x1e293b),
     };
 
-    const routes: Record<"boss" | "vm2" | "vm3", { curve: THREE.QuadraticBezierCurve3; tube: THREE.Mesh; color: number }> = {} as never;
+    const routes: Record<"boss" | "vm1" | "vm2" | "vm3" | "vm4", { curve: THREE.QuadraticBezierCurve3; tube: THREE.Mesh; color: number }> = {} as never;
     const activeFlights: Array<{ mesh: THREE.Mesh; curve: THREE.QuadraticBezierCurve3; t: number; dir: number; speed: number }> = [];
 
-    function makeRoute(targetId: "boss" | "vm2" | "vm3", fromPos: THREE.Vector3, toPos: THREE.Vector3, color: number) {
+    function makeRoute(targetId: "boss" | "vm1" | "vm2" | "vm3" | "vm4", fromPos: THREE.Vector3, toPos: THREE.Vector3, color: number) {
       const mid = fromPos.clone().lerp(toPos, 0.5);
       mid.y += 2.2;
       const curve = new THREE.QuadraticBezierCurve3(fromPos, mid, toPos);
@@ -421,9 +439,11 @@ export default function OfficeScene({
       scene.add(tube);
       routes[targetId] = { curve, tube, color };
     }
-    makeRoute("boss", studios.boss.pos, studios.vm1.pos, 0xf59e0b);
-    makeRoute("vm2", studios.vm1.pos, studios.vm2.pos, 0x7c3aed);
-    makeRoute("vm3", studios.vm1.pos, studios.vm3.pos, 0x10b981);
+    makeRoute("boss", studios.boss.pos, studios.oracle.pos, 0xf59e0b);
+    makeRoute("vm1", studios.oracle.pos, studios.vm1.pos, 0xf97316);
+    makeRoute("vm2", studios.oracle.pos, studios.vm2.pos, 0x7c3aed);
+    makeRoute("vm3", studios.oracle.pos, studios.vm3.pos, 0x10b981);
+    makeRoute("vm4", studios.oracle.pos, studios.vm4.pos, 0x06b6d4);
 
     spawnPacketRef.current = (targetId, dir) => {
       const r = routes[targetId];
@@ -452,9 +472,11 @@ export default function OfficeScene({
     const labelEls: Record<NodeId, HTMLDivElement> = {} as never;
     const baseLabels: Record<NodeId, string> = {
       boss: "Ashok (Boss)",
-      vm1: "Nila (Manager)",
+      oracle: "Nila (24/7 Oracle)",
+      vm1: "Job Applier (VM1)",
       vm2: "Video Editor (VM2)",
       vm3: "YouTube Mgr (VM3)",
+      vm4: "Worker 4 (VM4)",
     };
 
     (Object.keys(studios) as NodeId[]).forEach((id) => {
@@ -570,7 +592,7 @@ export default function OfficeScene({
         }
       });
 
-      (["boss", "vm2", "vm3"] as const).forEach((tid) => {
+      (["boss", "vm1", "vm2", "vm3", "vm4"] as const).forEach((tid) => {
         const vm = curData?.vms.find((v) => v.id === tid);
         const mat = routes[tid].tube.material as THREE.MeshBasicMaterial;
         mat.opacity = vm?.activity === "working" ? 0.48 : 0.16;

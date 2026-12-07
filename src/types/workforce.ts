@@ -1,9 +1,9 @@
-export type NodeId = "boss" | "vm1" | "vm2" | "vm3";
+export type NodeId = "boss" | "oracle" | "vm1" | "vm2" | "vm3" | "vm4";
 
 export type ActivityState = "working" | "ready" | "sleeping" | "degraded";
 
 export interface AgentNode {
-  id: "vm1" | "vm2" | "vm3";
+  id: "oracle" | "vm1" | "vm2" | "vm3" | "vm4";
   name: string;
   role: string;
   tier: "Manager" | "Employee";
@@ -29,7 +29,7 @@ export interface BossNode {
 }
 
 export interface FlowEvent {
-  id: "boss" | "vm2" | "vm3";
+  id: "boss" | "vm1" | "vm2" | "vm3" | "vm4";
   dir: "to_worker" | "to_manager" | "to_nila" | "to_boss";
   seq: number;
   task: string;

@@ -9,7 +9,7 @@ import type { NodeId, WorkforceStatus } from "@/types/workforce";
 
 export default function HomePage() {
   const [data, setData] = useState<WorkforceStatus | null>(null);
-  const [selectedId, setSelectedId] = useState<NodeId>("vm1");
+  const [selectedId, setSelectedId] = useState<NodeId>("oracle");
   const [focusTarget, setFocusTarget] = useState<NodeId | "all">("all");
   const [focusTrigger, setFocusTrigger] = useState(0);
   const [zoomSignal, setZoomSignal] = useState(0);
@@ -48,9 +48,11 @@ export default function HomePage() {
       const low = q.toLowerCase().trim();
       if (!low) return;
       if (low.includes("boss") || low.includes("ashok")) handleFocus("boss");
-      else if (low.includes("nila") || low.includes("vm1") || low.includes("manager")) handleFocus("vm1");
+      else if (low.includes("nila") || low.includes("oracle") || low.includes("manager")) handleFocus("oracle");
+      else if (low.includes("job") || low.includes("apply") || low.includes("vm1")) handleFocus("vm1");
       else if (low.includes("video") || low.includes("edit") || low.includes("reach") || low.includes("vm2")) handleFocus("vm2");
       else if (low.includes("you") || low.includes("script") || low.includes("research") || low.includes("vm3")) handleFocus("vm3");
+      else if (low.includes("work") || low.includes("vm4") || low.includes("comet")) handleFocus("vm4");
     },
     [handleFocus]
   );
