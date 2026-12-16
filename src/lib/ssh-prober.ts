@@ -287,6 +287,18 @@ export function pushWebhookEvent(payload: {
 }
 
 export async function getWorkforceStatus(): Promise<WorkforceStatus> {
+  const oracleUrl = process.env.ORACLE_API_URL?.replace(/\/+$/, "");
+  const oracleToken = process.env.ORACLE_API_TOKEN;
+  if (oracleUrl && oracleToken) {
+    const res = await fetch(`${oracleUrl}/api/status`, {
+      headers: { Authorization: `Bearer ${oracleToken}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(18_000),
+    });
+    if (!res.ok) throw new Error(`Oracle bridge HTTP ${res.status}`);
+    return (await res.json()) as WorkforceStatus;
+  }
+
   if (cache.data && Date.now() - cache.ts < 3500) {
     return cache.data;
   }

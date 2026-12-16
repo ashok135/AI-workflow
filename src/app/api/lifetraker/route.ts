@@ -39,6 +39,26 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const mode = url.searchParams.get("mode") || "status";
 
+  const oracleUrl = process.env.ORACLE_API_URL?.replace(/\/+$/, "");
+  const oracleToken = process.env.ORACLE_API_TOKEN;
+  if (oracleUrl && oracleToken) {
+    try {
+      const res = await fetch(`${oracleUrl}/api/lifetraker?mode=${encodeURIComponent(mode)}`, {
+        headers: { Authorization: `Bearer ${oracleToken}` },
+        cache: "no-store",
+        signal: AbortSignal.timeout(20_000),
+      });
+      const json = await res.json();
+      return NextResponse.json(json, { status: res.status, headers: { "Cache-Control": "no-store" } });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Oracle LifeTraker bridge unreachable.";
+      return NextResponse.json(
+        { projectId: LIFETRAKER_PROJECT_ID, error: msg, schema: LIFETRAKER_SYSTEM_SCHEMA },
+        { status: 502, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+  }
+
   try {
     const configRes = await runVm1Client("check-config");
     const cfg = (configRes.data || {}) as { configured?: boolean };

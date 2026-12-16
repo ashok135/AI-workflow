@@ -224,6 +224,18 @@ async function probeSingleHermesVm(vm: VmSpec): Promise<{
 }
 
 export async function getHermesDashboard(forceRefresh = false): Promise<HermesDashboardData> {
+  const oracleUrl = process.env.ORACLE_API_URL?.replace(/\/+$/, "");
+  const oracleToken = process.env.ORACLE_API_TOKEN;
+  if (oracleUrl && oracleToken) {
+    const res = await fetch(`${oracleUrl}/api/hermes${forceRefresh ? "?refresh=1" : ""}`, {
+      headers: { Authorization: `Bearer ${oracleToken}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(18_000),
+    });
+    if (!res.ok) throw new Error(`Oracle bridge HTTP ${res.status}`);
+    return (await res.json()) as HermesDashboardData;
+  }
+
   if (!forceRefresh && hermesCache.data && Date.now() - hermesCache.ts < 15_000) {
     return hermesCache.data;
   }

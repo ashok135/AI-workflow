@@ -376,7 +376,9 @@ async function runGroupTalk(bossText: string): Promise<{ failures: string[] }> {
 }
 
 export async function GET() {
-  await syncLiveTelegramAndWork();
+  if (!process.env.ORACLE_API_URL) {
+    await syncLiveTelegramAndWork();
+  }
   return NextResponse.json(
     { messages: messages.slice(-60), currentSession: globalChat.__nilaCurrentSession },
     { headers: { "Cache-Control": "no-store" } }
@@ -384,6 +386,15 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  if (process.env.ORACLE_API_URL) {
+    return NextResponse.json(
+      {
+        error: "Read-only Vercel bridge mode — dispatch commands via Telegram @n8nashokbot or localhost.",
+        messages: messages.slice(-60),
+      },
+      { status: 501 }
+    );
+  }
   const body = (await req.json().catch(() => ({}))) as { action?: string; target?: ChatTarget; message?: string };
   if (body.action === "new_session") {
     const label = startNewSessionMarker("Web Group Chat");
