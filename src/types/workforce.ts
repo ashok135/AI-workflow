@@ -9,6 +9,8 @@ export interface AgentNode {
   tier: "Manager" | "Employee";
   host: string;
   model: string;
+  connectivity: "reachable" | "unreachable";
+  agentHealth: "ready" | "unavailable" | "unknown";
   status: "online" | "sleeping" | "degraded";
   activity: ActivityState;
   task: string;

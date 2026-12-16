@@ -5,7 +5,7 @@ import type { ActivityState, AgentNode, FlowEvent, WorkforceStatus } from "@/typ
 
 const execFileAsync = promisify(execFile);
 
-interface VmSpec {
+export interface VmSpec {
   id: "oracle" | "vm1" | "vm2" | "vm3" | "vm4";
   name: string;
   role: string;
@@ -17,7 +17,7 @@ interface VmSpec {
   cmd: string;
 }
 
-const VMS: VmSpec[] = [
+export const VMS: VmSpec[] = [
   {
     id: "oracle",
     name: "Nila",
@@ -26,52 +26,52 @@ const VMS: VmSpec[] = [
     host: "hermusaget (Oracle)",
     transport: "oracle_wsl",
     user: "opc",
-    model: "nvidia/nemotron-3.5-super-vl-120b-a12b",
-    cmd: "uptime -p; echo '---'; free -m | awk '/Mem:/{printf \"%d/%d MB\", $3, $2}'; echo '---'; df -h / | awk 'NR==2{print $3\"/\"$2\" (\"$5\")\"}'; echo '---'; systemctl --user is-active hermes-gateway; echo '---'; tail -n 8 ~/.hermes/logs/gateway.log 2>/dev/null",
+    model: "nvidia/nemotron-3.5-super-vl-120b-a12b (fb: step-5-preview, gemini-2.5-flash)",
+    cmd: "uptime -p; echo '---'; free -m | python3 -c \"import sys; l=[x.split() for x in sys.stdin if x.startswith('Mem:')][0]; print(f'{l[2]}/{l[1]} MB')\"; echo '---'; df -hP / | python3 -c \"import sys; l=list(sys.stdin)[1].split(); print(f'{l[2]}/{l[1]} ({l[4]})')\"; echo '---'; ((pgrep -f 'gateway run' >/dev/null || XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user is-active --quiet hermes-gateway.service) && echo active || echo inactive); echo '---'; tail -n 10 ~/.hermes/logs/agent.log 2>/dev/null; echo '---'; ((pgrep -f 'gateway run' >/dev/null || XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user is-active --quiet hermes-gateway.service) && echo available || echo missing)",
   },
   {
     id: "vm1",
-    name: "Job Applier",
-    role: "AI Roles, Resumes & Portals",
+    name: "Personal Assistant",
+    role: "Briefings, Tasks, Notes & Inbox",
     tier: "Employee",
     host: "instabox-ai",
     transport: "instabox",
     user: "ibssh_wlzcpvfipjmfvndujo7evhrhdm",
-    model: "nvidia/nemotron-3.5-super-vl-120b-a12b",
-    cmd: "uptime -p; echo '---'; free -m | awk '/Mem:/{printf \"%d/%d MB\", $3, $2}'; echo '---'; df -h /data | awk 'NR==2{print $3\"/\"$2\" (\"$5\")\"}'; echo '---'; echo 'job-applier'; echo '---'; pgrep -af '[j]ob|[c]hromium|[p]laywright|cli\\.py' | head -n 4 || echo 'IDLE'; echo '---'; ls -1t /data/workspace/job-applier/applications/* /data/workspace/job-applier/cover_letters/* 2>/dev/null | head -n 4",
+    model: "nvidia/nemotron-3.5-super-vl-120b-a12b (fb: step-5-preview, gemini-2.5-flash)",
+    cmd: "uptime -p; echo '---'; free -m | awk '/^Mem:/{print $3\"/\"$2\" MB\"}'; echo '---'; df -P /data | awk 'NR==2{print $3\"/\"$2\" (\"$5\")\"}'; echo '---'; echo 'personal-assistant'; echo '---'; ps -eo pid,args | grep -E 'hermes chat' | grep -vE 'grep|bash -c|ssh' | cut -c1-180 | head -n 4 || echo 'IDLE'; echo '---'; ls -1t /data/workspace/jobs/*/status.json /data/workspace/personal-assistant/{briefings,tasks,notes}/* 2>/dev/null | head -n 4; echo '---'; if test -x /data/workspace/hermes-agent/.venv/bin/hermes; then echo available; else echo missing; fi",
   },
   {
     id: "vm2",
     name: "Video Editor",
-    role: "ReachMora & Stick-Figure 2D",
+    role: "Scriptwriting, viral-16-styles & agy",
     tier: "Employee",
     host: "bold-maple-7380",
     transport: "instabox",
     user: "ibssh_f3zo44qcjzyo2dtmvvmna3lfju",
-    model: "nvidia/nemotron-3-ultra-550b-a55b",
-    cmd: "uptime -p; echo '---'; free -m | awk '/Mem:/{printf \"%d/%d MB\", $3, $2}'; echo '---'; df -h /data | awk 'NR==2{print $3\"/\"$2\" (\"$5\")\"}'; echo '---'; echo 'video-editor'; echo '---'; pgrep -af '[e]ngine|[f]fmpeg|[s]herpa|[r]ender\\.js' | head -n 5 || echo 'IDLE'; echo '---'; tail -n 6 /data/workspace/video-worker/*/work/render.log ~/reels/*/*.mp4 2>/dev/null | head -n 6; ls -1t /data/workspace/video-worker/*/out/*.mp4 ~/reels/*/*.mp4 2>/dev/null | head -n 2",
+    model: "nvidia/nemotron-3.5-super-vl-120b-a12b (fb: gemini-2.5-flash)",
+    cmd: "uptime -p; echo '---'; free -m | awk '/^Mem:/{print $3\"/\"$2\" MB\"}'; echo '---'; df -P /data | awk 'NR==2{print $3\"/\"$2\" (\"$5\")\"}'; echo '---'; echo 'video-editor'; echo '---'; ps -eo pid,args | grep -E 'render_router|render\\.mjs|agy|ffmpeg|hermes chat' | grep -vE 'grep|bash -c|ssh' | cut -c1-180 | head -n 5 || echo 'IDLE'; echo '---'; ls -1t /data/workspace/jobs/*/output/*.mp4 /data/workspace/video-editor/renders/*.mp4 2>/dev/null | head -n 3; echo '---'; if test -x /data/workspace/hermes-agent/.venv/bin/hermes; then echo available; else echo missing; fi",
   },
   {
     id: "vm3",
     name: "YouTube Manager",
-    role: "Research, Scripts & Upload",
+    role: "Research, Thumbnails, Sheets/Drive & Upload",
     tier: "Employee",
     host: "hemusyoutube",
     transport: "instabox",
     user: "ibssh_uln5llthgwgfkqn7mo3xuriheu",
-    model: "nvidia/nemotron-3.5-super-vl-120b-a12b",
-    cmd: "uptime -p; echo '---'; free -m | awk '/Mem:/{printf \"%d/%d MB\", $3, $2}'; echo '---'; df -h /data | awk 'NR==2{print $3\"/\"$2\" (\"$5\")\"}'; echo '---'; echo 'youtube-mgr'; echo '---'; pgrep -af '[y]outube_upload|[y]tb|cli\\.py' | head -n 4 || echo 'IDLE'; echo '---'; ls -1t /data/workspace/youtube-manager/context/* /data/workspace/youtube-manager/scripts/* /data/workspace/youtube-manager/ideas/* 2>/dev/null | head -n 5",
+    model: "nvidia/nemotron-3.5-super-vl-120b-a12b (fb: gemini-2.5-flash)",
+    cmd: "uptime -p; echo '---'; free -m | awk '/^Mem:/{print $3\"/\"$2\" MB\"}'; echo '---'; df -P /data | awk 'NR==2{print $3\"/\"$2\" (\"$5\")\"}'; echo '---'; echo 'youtube-mgr'; echo '---'; ps -eo pid,args | grep -E 'youtube_upload|sync_sheet|upload_to_drive|generate_thumbnail|hermes chat' | grep -vE 'grep|bash -c|ssh' | cut -c1-180 | head -n 4 || echo 'IDLE'; echo '---'; ls -1t /data/workspace/jobs/*/status.json /data/workspace/youtube-manager/{research,thumbnails}/* 2>/dev/null | head -n 5; echo '---'; if test -x /data/workspace/hermes-agent/.venv/bin/hermes; then echo available; else echo missing; fi",
   },
   {
     id: "vm4",
-    name: "Worker 4",
-    role: "Compute, Docker & Browser",
+    name: "n8n Manager",
+    role: "n8n Workflows, Webhooks & Automation",
     tier: "Employee",
     host: "keen-comet-6631",
     transport: "instabox",
     user: "ibssh_w3ejllj5xjqgajdu7j56d2bjy4",
-    model: "nvidia/nemotron-3.5-super-vl-120b-a12b",
-    cmd: "uptime -p; echo '---'; free -m | awk '/Mem:/{printf \"%d/%d MB\", $3, $2}'; echo '---'; df -h /data | awk 'NR==2{print $3\"/\"$2\" (\"$5\")\"}'; echo '---'; echo 'worker-node'; echo '---'; pgrep -af '[d]ocker|[c]hromium|cli\\.py' | head -n 4 || echo 'IDLE'; echo '---'; ls -1t /data/workspace/worker/* 2>/dev/null | head -n 4",
+    model: "nvidia/nemotron-3.5-super-vl-120b-a12b (fb: nemotron-bolt-e4b, gemini-2.5-flash)",
+    cmd: "uptime -p; echo '---'; free -m | awk '/^Mem:/{print $3\"/\"$2\" MB\"}'; echo '---'; df -P /data | awk 'NR==2{print $3\"/\"$2\" (\"$5\")\"}'; echo '---'; (curl -sf http://127.0.0.1:5678/healthz >/dev/null && echo 'n8n:up' || echo 'n8n:down'); echo '---'; ps -eo pid,args | grep -E 'hermes chat|n8n_api' | grep -vE 'grep|bash -c|ssh|dockerd|containerd' | cut -c1-180 | head -n 4 || echo 'IDLE'; echo '---'; ls -1t /data/workspace/jobs/*/status.json /data/workspace/n8n-manager/workflows/*.json 2>/dev/null | head -n 4; echo '---'; if test -x /data/workspace/hermes-agent/.venv/bin/hermes; then echo available; else echo missing; fi",
   },
 ];
 
@@ -81,7 +81,7 @@ const globalStore = globalThis as typeof globalThis & {
   __nilaLastTgIn?: string;
   __nilaLastTgOut?: string;
   __nilaEvents?: FlowEvent[];
-  __nilaWebhooks?: Record<string, { task: string; progress: number; ts: number }>;
+  __nilaWebhooks?: Record<string, { task: string; progress: number; activity: ActivityState; ts: number }>;
 };
 
 const cache = (globalStore.__nilaCache ??= { ts: 0, data: null });
@@ -96,16 +96,21 @@ function deriveTask(
   logs: string[],
   extra: string[]
 ): { task: string; progress: number; activity: ActivityState } {
+  if (status === "degraded") {
+    if (vmId === "vm4" && svc.includes("n8n:down")) {
+      return { task: "n8n offline (:5678) · Check Docker/n8n", progress: 0, activity: "degraded" };
+    }
+    return { task: "Agent health check failed · See diagnostics", progress: 0, activity: "degraded" };
+  }
   const wh = webhooks[vmId];
   if (wh && Date.now() - wh.ts < 60_000) {
-    return { task: wh.task, progress: wh.progress, activity: "working" };
+    return { task: wh.task, progress: wh.progress, activity: wh.activity };
   }
   if (status === "sleeping") {
     return { task: "Paused (30m idle) · Waiting for Wake", progress: 0, activity: "sleeping" };
   }
 
   const joined = logs.join("\n");
-  const extraText = extra.join("\n");
 
   if (vmId === "oracle") {
     let lastIn = -1;
@@ -121,63 +126,70 @@ function deriveTask(
 
   if (vmId === "vm1") {
     if (logs.length > 0 && logs[0] !== "IDLE") {
-      return { task: "Searching jobs & prepping applications", progress: 55, activity: "working" };
+      return { task: "Managing briefings, tasks & notes", progress: 55, activity: "working" };
     }
-    return { task: "Waiting for work · Job Applier Ready", progress: 0, activity: "ready" };
+    if (extra.length > 0) return { task: `Ready · ${path.basename(extra[0])}`, progress: 0, activity: "ready" };
+    return { task: "Waiting for work · Personal Assistant Ready", progress: 0, activity: "ready" };
   }
 
   if (vmId === "vm2") {
     const isRunning = logs.length > 0 && logs[0] !== "IDLE";
     if (isRunning) {
-      const m = [...extraText.matchAll(/(\d+)\s*\/\s*(\d+)\s*shot/gi)];
-      if (m.length > 0) {
-        const last = m[m.length - 1];
-        const done = Number(last[1]);
-        const total = Math.max(1, Number(last[2]));
-        const pct = Math.min(95, Math.max(5, Math.round((done / total) * 100)));
-        return { task: `Rendering 2D shots (${done}/${total})`, progress: pct, activity: "working" };
-      }
-      if (joined.includes("audio")) return { task: "Adding music + SFX mix", progress: 85, activity: "working" };
-      if (joined.includes("final")) return { task: "Final MP4 mux", progress: 95, activity: "working" };
-      if (joined.includes("render") || joined.includes("ffmpeg")) return { task: "Rendering 2D/9:16 animation", progress: 50, activity: "working" };
+      if (joined.includes("render_router") || joined.includes("render.mjs")) return { task: "Rendering viral-16-styles 3D frames", progress: 65, activity: "working" };
+      if (joined.includes("agy")) return { task: "Antigravity scene / thumbnail boost", progress: 45, activity: "working" };
+      if (joined.includes("ffmpeg")) return { task: "Encoding MP4 + audio mix", progress: 85, activity: "working" };
+      if (joined.includes("hermes")) return { task: "Video AI scripting & composing", progress: 35, activity: "working" };
+      return { task: "Rendering video composition", progress: 50, activity: "working" };
     }
     const mp4 = extra.find((l) => l.endsWith(".mp4"));
-    if (mp4) return { task: `Waiting for work · Last: ${path.basename(mp4)}`, progress: 0, activity: "ready" };
-    return { task: "Waiting for work · Video Studio Ready", progress: 0, activity: "ready" };
+    if (mp4) {
+      const folder = path.basename(path.dirname(mp4));
+      return { task: `Ready · Last: ${folder}/${path.basename(mp4)}`, progress: 0, activity: "ready" };
+    }
+    return { task: "Waiting for work · Video Editor Ready", progress: 0, activity: "ready" };
   }
 
   if (vmId === "vm3") {
     if (logs.length > 0 && logs[0] !== "IDLE") {
-      return { task: "Researching content & writing script", progress: 60, activity: "working" };
+      if (joined.includes("youtube_upload")) return { task: "Uploading to DeepMinute YouTube", progress: 75, activity: "working" };
+      if (joined.includes("upload_to_drive") || joined.includes("sync_sheet")) return { task: "Syncing Google Drive / Sheet", progress: 65, activity: "working" };
+      if (joined.includes("generate_thumbnail")) return { task: "Generating YouTube thumbnail", progress: 60, activity: "working" };
+      return { task: "Researching topics & preparing assets", progress: 55, activity: "working" };
     }
-    if (extra.length > 0) return { task: `Waiting for work · Context: ${path.basename(extra[0])}`, progress: 0, activity: "ready" };
-    return { task: "Waiting for work · YouTube Hub Ready", progress: 0, activity: "ready" };
+    if (extra.length > 0) return { task: `Ready · ${path.basename(extra[0])}`, progress: 0, activity: "ready" };
+    return { task: "Waiting for work · YouTube Manager Ready", progress: 0, activity: "ready" };
   }
 
   if (logs.length > 0 && logs[0] !== "IDLE") {
-    return { task: "Running compute / browser task", progress: 50, activity: "working" };
+    if (joined.includes("n8n_api")) return { task: "Deploying / testing n8n workflow", progress: 60, activity: "working" };
+    return { task: "Managing n8n workflows & webhooks", progress: 50, activity: "working" };
   }
-  return { task: "Waiting for work · Worker 4 Ready", progress: 0, activity: "ready" };
+  if (extra.length > 0) return { task: `n8n online (:5678) · ${path.basename(extra[0])}`, progress: 0, activity: "ready" };
+  return { task: "n8n online (:5678) · Workflow Manager Ready", progress: 0, activity: "ready" };
+}
+
+export async function runVmCommand(vm: VmSpec, cmd: string, timeout = 12000): Promise<string> {
+  const execCmd =
+    vm.transport === "oracle_wsl"
+      ? {
+          bin: "wsl",
+          args: [
+            "-d", "Ubuntu-24.04", "-u", "hermes", "--",
+            "bash", "-c",
+            `echo ${Buffer.from(cmd, "utf8").toString("base64")} | base64 -d | ssh -o BatchMode=yes -o ConnectTimeout=4 -i /home/hermes/.ssh/id_ed25519 ${vm.user}@140.245.199.53 bash -s`,
+          ],
+        }
+      : {
+          bin: "ssh",
+          args: ["-o", "BatchMode=yes", "-o", "ConnectTimeout=4", "-p", "2222", `${vm.user}@ssh.instabox.sh`, cmd],
+        };
+  const { stdout } = await execFileAsync(execCmd.bin, execCmd.args, { timeout });
+  return stdout.trim();
 }
 
 async function probeVm(vm: VmSpec): Promise<AgentNode> {
   try {
-    const execCmd =
-      vm.transport === "oracle_wsl"
-        ? {
-            bin: "wsl",
-            args: [
-              "-d", "Ubuntu-24.04", "-u", "hermes", "--",
-              "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", "-i", "/home/hermes/.ssh/id_ed25519",
-              `${vm.user}@140.245.199.53`, vm.cmd,
-            ],
-          }
-        : {
-            bin: "ssh",
-            args: ["-o", "BatchMode=yes", "-o", "ConnectTimeout=4", "-p", "2222", `${vm.user}@ssh.instabox.sh`, vm.cmd],
-          };
-
-    const { stdout } = await execFileAsync(execCmd.bin, execCmd.args, { timeout: 8000 });
+    const stdout = await runVmCommand(vm, vm.cmd, 12000);
     const parts = stdout.trim().split("---").map((s) => s.trim());
     const uptime = parts[0] || "running";
     const ram = parts[1] || "?";
@@ -186,7 +198,13 @@ async function probeVm(vm: VmSpec): Promise<AgentNode> {
     const logs = parts[4] ? parts[4].split(/\r?\n/) : [];
     const extra = parts[5] ? parts[5].split(/\r?\n/) : [];
 
-    const status = vm.id !== "oracle" || svc === "active" ? "online" : "degraded";
+    const agentHealth =
+      vm.id === "oracle"
+        ? svc === "active" && parts[5] === "available" ? "ready" : "unavailable"
+        : vm.id === "vm4"
+        ? parts[6] === "available" && !svc.includes("n8n:down") ? "ready" : "unavailable"
+        : parts[6] === "available" ? "ready" : "unavailable";
+    const status = agentHealth === "ready" ? "online" : "degraded";
     const { task, progress, activity } = deriveTask(vm.id, status, svc, logs, extra);
     const rawLogs = vm.id === "vm2" && extra.length > 0 ? extra : logs;
     const displayLogs = (rawLogs[0] === "IDLE" ? extra : rawLogs).filter(Boolean).slice(-6);
@@ -198,6 +216,8 @@ async function probeVm(vm: VmSpec): Promise<AgentNode> {
       tier: vm.tier,
       host: vm.host,
       model: vm.model,
+      connectivity: "reachable",
+      agentHealth,
       status,
       activity,
       task,
@@ -208,8 +228,12 @@ async function probeVm(vm: VmSpec): Promise<AgentNode> {
       extra: svc,
       logs: displayLogs.length > 0 ? displayLogs : ["Waiting for work"],
     };
-  } catch {
-    const { task, progress, activity } = deriveTask(vm.id, "sleeping", "offline", [], []);
+  } catch (error) {
+    const { task, progress, activity } = deriveTask(vm.id, "degraded", "offline", [], []);
+    const errorCode =
+      error && typeof error === "object" && "code" in error
+        ? String(error.code)
+        : error instanceof Error ? error.name : "unknown";
     return {
       id: vm.id,
       name: vm.name,
@@ -217,7 +241,9 @@ async function probeVm(vm: VmSpec): Promise<AgentNode> {
       tier: vm.tier,
       host: vm.host,
       model: vm.model,
-      status: "sleeping",
+      connectivity: "unreachable",
+      agentHealth: "unknown",
+      status: "degraded",
       activity,
       task,
       progress,
@@ -225,18 +251,25 @@ async function probeVm(vm: VmSpec): Promise<AgentNode> {
       ram: "-",
       disk: "-",
       extra: "offline",
-      logs: ["VM paused or unreachable"],
+      logs: [`SSH probe failed (${errorCode})`],
     };
   }
 }
 
-export function pushWebhookEvent(payload: { id?: string; dir?: FlowEvent["dir"]; task?: string; progress?: number }) {
+export function pushWebhookEvent(payload: {
+  id?: string;
+  dir?: FlowEvent["dir"];
+  task?: string;
+  progress?: number;
+  activity?: ActivityState;
+}) {
   const time = new Date().toTimeString().slice(0, 8);
   const seq = Date.now();
   if (payload.id === "oracle" || payload.id === "vm1" || payload.id === "vm2" || payload.id === "vm3" || payload.id === "vm4") {
     webhooks[payload.id] = {
       task: payload.task || "Working",
       progress: Number(payload.progress ?? 50),
+      activity: payload.activity ?? (Number(payload.progress ?? 50) >= 100 ? "ready" : "working"),
       ts: Date.now(),
     };
   }

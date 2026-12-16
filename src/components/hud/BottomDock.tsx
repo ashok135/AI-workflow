@@ -9,106 +9,73 @@ interface BottomDockProps {
   onSelect: (id: NodeId) => void;
 }
 
+const SHORT_NAMES: Record<NodeId, string> = {
+  boss: "Boss",
+  oracle: "Oracle · Nila",
+  vm1: "VM1 · Assist",
+  vm2: "VM2 · Video",
+  vm3: "VM3 · YouTube",
+  vm4: "VM4 · n8n",
+};
+
+const DEFAULT_VMS: NodeId[] = ["oracle", "vm1", "vm2", "vm3", "vm4"];
+
 export default function BottomDock({ data, selectedId, onSelect }: BottomDockProps) {
-  const oracle = data?.vms.find((v) => v.id === "oracle");
-  const vm2 = data?.vms.find((v) => v.id === "vm2");
-  const vm3 = data?.vms.find((v) => v.id === "vm3");
+  const vmList = DEFAULT_VMS.map((id) => {
+    const vm = data?.vms.find((v) => v.id === id);
+    const isDegraded = vm ? vm.status === "degraded" || vm.activity === "degraded" : false;
+    const dot = !vm
+      ? "bg-slate-400"
+      : vm.status === "sleeping"
+      ? "bg-amber-400"
+      : isDegraded
+      ? "bg-rose-500"
+      : vm.activity === "working"
+      ? "bg-sky-500 animate-pulse"
+      : "bg-emerald-500";
+    const state = !vm
+      ? "..."
+      : vm.status === "sleeping"
+      ? "Sleep"
+      : isDegraded
+      ? "Offline"
+      : vm.activity === "working"
+      ? "Working"
+      : "Ready";
+    return { id, dot, state, active: selectedId === id };
+  });
+
+  const nodes: Array<{ id: NodeId; dot: string; state: string; active: boolean }> = [
+    { id: "boss", dot: "bg-amber-500", state: "Online", active: selectedId === "boss" },
+    ...vmList,
+  ];
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
+    <motion.nav
+      initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
-      className="fixed bottom-3.5 left-4 right-4 z-15 flex flex-col lg:flex-row justify-between items-stretch lg:items-end gap-3.5 pointer-events-none"
+      aria-label="Workforce Dock"
+      className="fixed bottom-3 left-1/2 -translate-x-1/2 z-15 max-w-[calc(100vw-24px)] pointer-events-auto"
     >
-      <div className="glass pointer-events-auto rounded-2xl p-3.5 flex-1 max-w-[680px]">
-        <div className="flex items-center justify-between mb-2.5">
-          <div className="text-xs font-bold text-slate-900">🔄 Agentic Command & Reporting Flow</div>
-          <span className="text-[11px] text-slate-500">Boss → Manager → Employees → Boss</span>
-        </div>
-        <div className="grid grid-cols-5 gap-1.5 text-center">
-          {[
-            { num: "1", title: "Ashok", sub: "Boss Prompt", active: true },
-            { num: "2", title: "Nila (Oracle)", sub: "24/7 Manager", active: oracle?.activity === "working" },
-            { num: "3", title: "YT Mgr (VM3)", sub: "Research/Script", active: vm3?.activity === "working" },
-            { num: "4", title: "Editor (VM2)", sub: "2D/9:16 Render", active: vm2?.activity === "working" },
-            { num: "5", title: "Deliver", sub: "Telegram / YT", active: false },
-          ].map((s) => (
-            <div key={s.num}>
-              <div
-                className={`w-7 h-7 rounded-full mx-auto mb-1 grid place-items-center text-xs font-bold border-2 border-white shadow-sm ${
-                  s.active
-                    ? "bg-blue-600 text-white ring-4 ring-blue-600/20"
-                    : "bg-slate-200 text-slate-600"
-                }`}
-              >
-                {s.num}
-              </div>
-              <div className="text-[11px] font-semibold text-slate-800">{s.title}</div>
-              <div className="text-[10px] text-slate-500">{s.sub}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="glass pointer-events-auto rounded-2xl p-3 w-full lg:w-[360px]">
-        <div className="flex items-center justify-between mb-1.5">
-          <div className="text-xs font-bold text-slate-900">Workforce Roster</div>
-          <span className="text-[10.5px] text-slate-500">Click to focus</span>
-        </div>
-        <div className="space-y-1.5">
+      <div className="glass flex flex-wrap justify-center items-center gap-1 px-2 py-1.5 rounded-2xl">
+        {nodes.map((n) => (
           <button
-            onClick={() => onSelect("boss")}
-            className={`w-full text-left flex items-center justify-between px-2.5 py-1.5 rounded-xl border transition cursor-pointer ${
-              selectedId === "boss"
-                ? "bg-amber-50 border-amber-400/50"
-                : "bg-slate-50/80 border-transparent hover:bg-amber-50/60"
+            key={n.id}
+            onClick={() => onSelect(n.id)}
+            className={`shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11.5px] font-semibold transition cursor-pointer ${
+              n.active
+                ? "bg-slate-900 text-white shadow-sm"
+                : "text-slate-700 hover:bg-slate-900/5"
             }`}
           >
-            <div>
-              <div className="text-xs font-bold text-slate-900">Ashok (Boss)</div>
-              <div className="text-[10.5px] text-slate-500 truncate max-w-[230px]">
-                {data?.boss.task ?? "Telegram @AshokS135"}
-              </div>
-            </div>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
-              BOSS
+            <span className={`w-2 h-2 rounded-full ${n.dot}`} />
+            <span>{SHORT_NAMES[n.id]}</span>
+            <span className={`text-[10px] ${n.active ? "text-slate-300" : "text-slate-400"}`}>
+              {n.state}
             </span>
           </button>
-
-          {(data?.vms ?? []).map((vm) => {
-            const cls =
-              vm.status === "sleeping"
-                ? "bg-amber-100 text-amber-800"
-                : vm.activity === "working"
-                ? "bg-blue-100 text-blue-800"
-                : "bg-emerald-100 text-emerald-800";
-            const txt = vm.status === "sleeping" ? "SLEEPING" : vm.activity.toUpperCase();
-            return (
-              <button
-                key={vm.id}
-                onClick={() => onSelect(vm.id)}
-                className={`w-full text-left flex items-center justify-between px-2.5 py-1.5 rounded-xl border transition cursor-pointer ${
-                  selectedId === vm.id
-                    ? "bg-blue-50 border-blue-400/50"
-                    : "bg-slate-50/80 border-transparent hover:bg-blue-50/60"
-                }`}
-              >
-                <div>
-                  <div className="text-xs font-bold text-slate-900">
-                    {vm.name} ({vm.tier})
-                  </div>
-                  <div className="text-[10.5px] text-slate-500 truncate max-w-[230px]">
-                    {vm.task}
-                  </div>
-                </div>
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${cls}`}>
-                  {txt}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        ))}
       </div>
-    </motion.div>
+    </motion.nav>
   );
 }

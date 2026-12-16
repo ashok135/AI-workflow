@@ -19,25 +19,30 @@ body {
 .float-label {
   position: absolute;
   transform: translate(-50%, -100%);
-  background: rgba(15, 23, 42, 0.92);
-  color: #fff;
+  background: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
   font-size: 11px;
   font-weight: 600;
-  padding: 6px 12px;
+  padding: 5px 10px;
   border-radius: 12px;
   white-space: nowrap;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.24);
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  min-width: 175px;
+  gap: 3px;
+  min-width: 128px;
+  max-width: 195px;
   pointer-events: auto;
   cursor: pointer;
-  transition: transform 0.15s ease;
+  transition: transform 0.16s ease, border-color 0.16s ease;
 }
 
 .float-label:hover {
-  transform: translate(-50%, -108%) scale(1.04);
+  transform: translate(-50%, -108%) scale(1.05);
+  border-color: rgba(56, 189, 248, 0.7);
 }
 
 .float-top {
@@ -58,10 +63,15 @@ body {
   height: 7px;
   border-radius: 50%;
   background: #34d399;
+  flex-shrink: 0;
 }
 
 .float-dot.sleeping {
   background: #fbbf24;
+}
+
+.float-dot.degraded {
+  background: #f43f5e;
 }
 
 .float-dot.working {
@@ -70,19 +80,26 @@ body {
 }
 
 .float-pct {
-  color: #38bdf8;
-  font-weight: 800;
-  font-size: 11px;
+  color: #34d399;
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 0.02em;
 }
 
-.float-task {
-  font-size: 10px;
-  color: #cbd5e1;
-  font-weight: 500;
+.float-pct.working {
+  color: #38bdf8;
+}
+
+.float-pct.sleeping {
+  color: #fbbf24;
+}
+
+.float-pct.degraded {
+  color: #fb7185;
 }
 
 .float-bar {
-  height: 3px;
+  height: 2.5px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.16);
   overflow: hidden;
