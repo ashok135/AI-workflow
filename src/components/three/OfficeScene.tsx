@@ -3,9 +3,13 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { NodeId, WorkforceStatus } from "@/types/workforce";
+import {
+  animateSeatedOfficeHuman,
+  createSeatedOfficeHuman,
+  WORKER_HUMAN_STYLES,
+  type SeatedHumanRig,
+} from "./officeHuman";
 
 interface OfficeSceneProps {
   data: WorkforceStatus | null;
@@ -17,16 +21,9 @@ interface OfficeSceneProps {
   onSelect: (id: NodeId) => void;
 }
 
-interface GlbAgent {
-  group: THREE.Group;
-  mixer: THREE.AnimationMixer;
-  actions: Record<string, THREE.AnimationAction>;
-  currentAction: string;
-}
-
 interface StudioRig {
   g: THREE.Group;
-  glb: GlbAgent | null;
+  human: SeatedHumanRig;
   zzzGroup: THREE.Group;
   zSpheres: THREE.Mesh[];
   sparkGroup: THREE.Group;
@@ -236,33 +233,6 @@ function makeServerRack(x: number, z: number): THREE.Group {
   return g;
 }
 
-function fadeToAction(
-  agent: GlbAgent,
-  name: string,
-  duration = 0.35,
-  timeScale = 1,
-  clampOnce = false
-) {
-  if (!agent.actions[name]) return;
-  if (agent.currentAction === name) {
-    agent.actions[name].setEffectiveTimeScale(timeScale);
-    return;
-  }
-  const prev = agent.actions[agent.currentAction];
-  const next = agent.actions[name];
-  next.reset();
-  if (clampOnce) {
-    next.setLoop(THREE.LoopOnce, 1);
-    next.clampWhenFinished = true;
-  } else {
-    next.setLoop(THREE.LoopRepeat, Infinity);
-    next.clampWhenFinished = false;
-  }
-  next.setEffectiveTimeScale(timeScale).setEffectiveWeight(1).fadeIn(duration).play();
-  if (prev) prev.fadeOut(duration);
-  agent.currentAction = name;
-}
-
 export default function OfficeScene({
   data,
   selectedId,
@@ -371,10 +341,10 @@ export default function OfficeScene({
     rim.position.set(-14, 10, -18);
     scene.add(rim);
 
-    // Outer ground + Warm Limestone Studio Slab
+    // Outer ground + Modern Matte Slate & Warm Walnut Studio Floor
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(140, 140),
-      new THREE.MeshStandardMaterial({ color: 0xe3dfd7, roughness: 0.95 })
+      new THREE.MeshStandardMaterial({ color: 0xdce2ea, roughness: 0.92 })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
@@ -382,16 +352,27 @@ export default function OfficeScene({
 
     const hqFloor = new THREE.Mesh(
       new THREE.BoxGeometry(28.5, 0.22, 22.0),
-      new THREE.MeshStandardMaterial({ color: 0xf6f3ec, roughness: 0.58 })
+      new THREE.MeshStandardMaterial({ color: 0xede7dd, roughness: 0.48 })
     );
     hqFloor.position.set(0, 0.11, 0.8);
     hqFloor.receiveShadow = true;
     hqFloor.castShadow = true;
     scene.add(hqFloor);
 
-    const grid = new THREE.GridHelper(26, 26, 0xd6d0c4, 0xe8e3d9);
-    grid.position.set(0, 0.225, 0.8);
-    scene.add(grid);
+    // Subtle warm wood floor planks (replaces harsh wireframe GridHelper)
+    const plankMat = new THREE.MeshStandardMaterial({ color: 0xe3d9ca, roughness: 0.65 });
+    for (let pz = -9.2; pz <= 10.8; pz += 2.0) {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(28.0, 0.008, 0.03), plankMat);
+      strip.position.set(0, 0.224, pz);
+      strip.receiveShadow = true;
+      scene.add(strip);
+    }
+
+    // Perimeter dark-slate architectural plinth border
+    const borderMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.2 });
+    const frontEdge = new THREE.Mesh(new THREE.BoxGeometry(28.6, 0.24, 0.16), borderMat);
+    frontEdge.position.set(0, 0.12, 11.82);
+    scene.add(frontEdge);
 
     // Modern Acoustic Slate + Warm Oak Slat Back Wall
     const backWall = new THREE.Mesh(
@@ -492,14 +473,21 @@ export default function OfficeScene({
       g.position.set(x, 0.22, z);
       g.rotation.y = rotY;
 
-      // Warm oak-toned zone rug pad
+      // Modern acoustic carpet pad + desk mat
       const zone = new THREE.Mesh(
-        new THREE.BoxGeometry(5.0, 0.03, 4.2),
-        new THREE.MeshStandardMaterial({ color: 0xe6dfd3, roughness: 0.82 })
+        new THREE.BoxGeometry(4.8, 0.028, 4.0),
+        new THREE.MeshStandardMaterial({ color: 0xdbe1e8, roughness: 0.88 })
       );
-      zone.position.y = 0.015;
+      zone.position.y = 0.014;
       zone.receiveShadow = true;
       g.add(zone);
+
+      const deskMat = new THREE.Mesh(
+        new THREE.BoxGeometry(1.45, 0.012, 0.52),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 })
+      );
+      deskMat.position.set(0, 0.806, -0.44);
+      g.add(deskMat);
 
       const trim = new THREE.Mesh(
         new THREE.BoxGeometry(5.0, 0.04, 0.12),
@@ -598,9 +586,9 @@ export default function OfficeScene({
         screens.push(scr);
       }
 
-      // Sleeping Zzz orbs
+      // Sleeping Zzz orbs above seated worker's head
       const zzzGroup = new THREE.Group();
-      zzzGroup.position.set(1.45, 1.85, 0.25);
+      zzzGroup.position.set(0.18, 1.75, 0.42);
       const zMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.85 });
       const zSpheres = [0.08, 0.12, 0.16].map((r, idx) => {
         const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 10), zMat);
@@ -611,9 +599,9 @@ export default function OfficeScene({
       zzzGroup.visible = false;
       g.add(zzzGroup);
 
-      // Working "stress / hustle" rising energy sparks
+      // Working "focus / hustle" rising energy sparks above seated worker
       const sparkGroup = new THREE.Group();
-      sparkGroup.position.set(1.45, 0.5, 0.25);
+      sparkGroup.position.set(0, 0.9, 0.35);
       const sparkMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9 });
       const sparks = [0, 1, 2, 3, 4].map((idx) => {
         const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), sparkMat);
@@ -653,10 +641,13 @@ export default function OfficeScene({
       ring.position.y = 0.045;
       g.add(ring);
 
+      const human = createSeatedOfficeHuman(WORKER_HUMAN_STYLES[kind] ?? WORKER_HUMAN_STYLES.vm1);
+      g.add(human.root);
+
       scene.add(g);
       return {
         g,
-        glb: null,
+        human,
         zzzGroup,
         zSpheres,
         sparkGroup,
@@ -666,7 +657,7 @@ export default function OfficeScene({
         ring,
         screens,
         screenColor,
-        labelPos: new THREE.Vector3(x, 2.85, z - 0.2),
+        labelPos: new THREE.Vector3(x, 2.75, z + 0.15),
         pos: new THREE.Vector3(x, 0.9, z),
       };
     }
@@ -680,68 +671,16 @@ export default function OfficeScene({
       vm4: makeWorkstation("vm4", 9.2, 4.0, -0.42, 0x0891b2, 0x22d3ee, "#22d3ee", "vm4"),
     };
 
-    const loader = new GLTFLoader();
     let disposed = false;
 
-    const attachRig = (
-      id: NodeId,
-      gltfScene: THREE.Group,
-      clips: THREE.AnimationClip[],
-      scale: number,
-      pos: THREE.Vector3,
-      rotY: number,
-      defaultClip: string
-    ) => {
-      if (disposed) return;
-      const cloned = SkeletonUtils.clone(gltfScene) as THREE.Group;
-      cloned.scale.setScalar(scale);
-      cloned.position.copy(pos);
-      cloned.rotation.y = rotY;
-      cloned.traverse((obj) => {
-        if ((obj as THREE.Mesh).isMesh) {
-          obj.castShadow = true;
-          obj.receiveShadow = true;
-        }
-      });
-
-      const mixer = new THREE.AnimationMixer(cloned);
-      const actions: Record<string, THREE.AnimationAction> = {};
-      clips.forEach((c) => {
-        actions[c.name] = mixer.clipAction(c);
-      });
-
-      const startName = actions[defaultClip] ? defaultClip : clips[0]?.name ?? "";
-      if (startName && actions[startName]) {
-        actions[startName].play();
-      }
-
-      studios[id].g.add(cloned);
-      studios[id].glb = {
-        group: cloned,
-        mixer,
-        actions,
-        currentAction: startName,
-      };
-    };
-
-    loader.load("/models/Xbot.glb", (gltf) => {
-      attachRig("boss", gltf.scene, gltf.animations, 1.05, new THREE.Vector3(0, 0.02, -1.6), 0, "walk");
-    });
-
-    loader.load("/models/Michelle.glb", (gltf) => {
-      attachRig("oracle", gltf.scene, gltf.animations, 1.02, new THREE.Vector3(-1.45, 0.02, 0.15), 0.35, gltf.animations[0]?.name ?? "");
-    });
-
-    loader.load("/models/RobotExpressive.glb", (gltf) => {
-      const vmIds: NodeId[] = ["vm1", "vm2", "vm3", "vm4"];
-      vmIds.forEach((id, idx) => {
-        const sideX = idx < 2 ? 1.55 : -1.55;
-        const faceYaw = idx < 2 ? -0.45 : 0.45;
-        attachRig(id, gltf.scene, gltf.animations, 0.46, new THREE.Vector3(sideX, 0.02, 0.25), faceYaw, "Sitting");
+    (Object.keys(studios) as NodeId[]).forEach((id) => {
+      studios[id].g.traverse((obj) => {
+        obj.userData.nodeId = id;
       });
     });
 
     const routes: Record<"boss" | "vm1" | "vm2" | "vm3" | "vm4", { curve: THREE.QuadraticBezierCurve3; tube: THREE.Mesh; color: number }> = {} as never;
+    const handoffRoutes: Array<{ a: NodeId; b: NodeId; curve: THREE.QuadraticBezierCurve3; tube: THREE.Mesh; color: number }> = [];
     const activeFlights: Array<{ mesh: THREE.Mesh; curve: THREE.QuadraticBezierCurve3; t: number; dir: number; speed: number }> = [];
 
     function makeRoute(targetId: "boss" | "vm1" | "vm2" | "vm3" | "vm4", fromPos: THREE.Vector3, toPos: THREE.Vector3, color: number) {
@@ -760,6 +699,36 @@ export default function OfficeScene({
     makeRoute("vm2", studios.oracle.pos, studios.vm2.pos, 0x7c3aed);
     makeRoute("vm3", studios.oracle.pos, studios.vm3.pos, 0x10b981);
     makeRoute("vm4", studios.oracle.pos, studios.vm4.pos, 0x06b6d4);
+
+    function makeHandoffRoute(a: NodeId, b: NodeId, color: number) {
+      const fromPos = studios[a].pos;
+      const toPos = studios[b].pos;
+      const mid = fromPos.clone().lerp(toPos, 0.5);
+      mid.y += 2.1;
+      const curve = new THREE.QuadraticBezierCurve3(fromPos, mid, toPos);
+      const tube = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 32, 0.028, 8, false),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.08 })
+      );
+      scene.add(tube);
+      handoffRoutes.push({ a, b, curve, tube, color });
+    }
+    makeHandoffRoute("vm2", "vm3", 0xa855f7);
+    makeHandoffRoute("vm1", "vm2", 0xf97316);
+    makeHandoffRoute("vm3", "vm4", 0x10b981);
+
+    const spawnHandoffPacket = (curve: THREE.QuadraticBezierCurve3, color: number) => {
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.15, 12, 12),
+        new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          emissive: color,
+          emissiveIntensity: 1.0,
+        })
+      );
+      scene.add(mesh);
+      activeFlights.push({ mesh, curve, t: 0, dir: 1, speed: 0.78 });
+    };
 
     spawnPacketRef.current = (targetId, dir) => {
       const r = routes[targetId];
@@ -802,6 +771,7 @@ export default function OfficeScene({
           <div class="float-left"><span class="float-dot" id="ldot-${id}"></span><span>${baseLabels[id]}</span></div>
           <span class="float-pct" id="lpct-${id}">Ready</span>
         </div>
+        <div class="float-task" id="ltask-${id}">${id === "boss" ? "Watching workforce" : "Standby"}</div>
         <div class="float-bar" id="lbarwrap-${id}" style="display:none"><div class="float-bar-fill" id="lbar-${id}" style="width:0%"></div></div>
       `;
       el.onclick = () => onSelect(id);
@@ -811,6 +781,7 @@ export default function OfficeScene({
 
     const clock = new THREE.Clock();
     const tmpV = new THREE.Vector3();
+    let lastHandoffPulse = 0;
     let raf = 0;
 
     const animate = () => {
@@ -876,55 +847,33 @@ export default function OfficeScene({
         st.prop.rotation.y += dt * (working ? 3.2 : sleeping ? 0.12 : 0.55);
         st.prop.position.y = 1.12 + Math.sin(t * (working ? 4.5 : 1.6) + sIdx) * (working ? 0.07 : 0.025);
 
-        // Update rigged GLB AnimationMixer
-        if (st.glb) {
-          st.glb.mixer.update(dt);
-          if (isBoss) {
-            if (workingCount > 0) {
-              const phase = t * 0.55;
-              const wx = Math.sin(phase) * 1.65;
-              const wz = -1.65 + Math.cos(phase * 2) * 0.25;
-              const vx = Math.cos(phase) * 1.65 * 0.55;
-              const vz = -Math.sin(phase * 2) * 0.25 * 1.1;
-              const targetYaw = Math.atan2(vx, vz);
-              st.glb.group.position.set(wx, 0.02, wz);
-              let diff = targetYaw - st.glb.group.rotation.y;
-              while (diff > Math.PI) diff -= Math.PI * 2;
-              while (diff < -Math.PI) diff += Math.PI * 2;
-              st.glb.group.rotation.y += diff * Math.min(1, dt * 6);
-              fadeToAction(st.glb, "walk", 0.35, 1.05);
-            } else {
-              st.glb.group.position.set(0, 0.02, -1.6);
-              st.glb.group.rotation.y = THREE.MathUtils.lerp(st.glb.group.rotation.y, 0, Math.min(1, dt * 4));
-              fadeToAction(st.glb, "idle", 0.45, 0.9);
-            }
-          } else if (id === "oracle") {
-            const clip = Object.keys(st.glb.actions)[0] ?? "";
-            if (clip) fadeToAction(st.glb, clip, 0.4, working ? 1.6 : sleeping ? 0.2 : 0.75);
-          } else {
-            // RobotExpressive: working -> fast Running hustle; sleeping -> Death (slumped); idle/ready -> Sitting
-            if (sleeping && st.glb.actions["Death"]) {
-              fadeToAction(st.glb, "Death", 0.5, 0.85, true);
-            } else if (working && st.glb.actions["Running"]) {
-              fadeToAction(st.glb, "Running", 0.3, 1.25);
-            } else if (st.glb.actions["Sitting"]) {
-              fadeToAction(st.glb, "Sitting", 0.45, 0.7);
-            } else if (st.glb.actions["Idle"]) {
-              fadeToAction(st.glb, "Idle", 0.45, 0.8);
-            }
-          }
-        }
+        // Animate seated office human at their computer
+        const humanState: "working" | "ready" | "sleeping" = sleeping
+          ? "sleeping"
+          : working || (isBoss && workingCount > 0)
+          ? "working"
+          : "ready";
+        animateSeatedOfficeHuman(st.human, humanState, t, sIdx * 1.15);
 
-        // Sync floating VM + Working/Ready box
+        // Sync floating VM + Working/Ready box + mind/task line
         const dotEl = document.getElementById(`ldot-${id}`);
         const pctEl = document.getElementById(`lpct-${id}`);
+        const taskEl = document.getElementById(`ltask-${id}`);
         const barWrap = document.getElementById(`lbarwrap-${id}`);
         const barEl = document.getElementById(`lbar-${id}`);
+        const el = labelEls[id];
+        if (el) {
+          el.classList.toggle("selected", selectedRef.current === id);
+        }
         if (isBoss) {
           if (dotEl) dotEl.className = "float-dot";
           if (pctEl) {
             pctEl.className = "float-pct";
             pctEl.textContent = "Online";
+          }
+          if (taskEl) {
+            taskEl.className = "float-task";
+            taskEl.textContent = curData?.boss?.task ?? "Watching workforce";
           }
           if (barWrap) barWrap.style.display = "none";
         } else if (vm) {
@@ -940,12 +889,17 @@ export default function OfficeScene({
               ? "Offline"
               : "Ready";
           }
+          if (taskEl) {
+            taskEl.className = `float-task ${working ? "working" : ""}`;
+            const rawTask = vm.task || (sleeping ? "Idle / sleeping" : "Standby");
+            const prefix = id === "oracle" && working ? "🎬 " : id === "vm1" && working ? "💭 " : "";
+            taskEl.textContent = `${prefix}${rawTask}`;
+          }
           if (barWrap) barWrap.style.display = working ? "block" : "none";
           if (barEl) barEl.style.width = `${vm.progress}%`;
         }
 
         tmpV.copy(st.labelPos).project(camera);
-        const el = labelEls[id];
         if (tmpV.z < 1) {
           el.style.display = "flex";
           el.style.left = `${(tmpV.x * 0.5 + 0.5) * window.innerWidth}px`;
@@ -958,8 +912,33 @@ export default function OfficeScene({
       (["boss", "vm1", "vm2", "vm3", "vm4"] as const).forEach((tid) => {
         const vm = curData?.vms.find((v) => v.id === tid);
         const mat = routes[tid].tube.material as THREE.MeshBasicMaterial;
-        mat.opacity = vm?.activity === "working" ? 0.58 : 0.16;
+        mat.opacity = vm?.activity === "working" ? 0.62 : 0.16;
       });
+
+      const shouldPulseHandoff = t - lastHandoffPulse > 1.8;
+      if (shouldPulseHandoff) lastHandoffPulse = t;
+
+      handoffRoutes.forEach((hr) => {
+        const va = curData?.vms.find((v) => v.id === hr.a);
+        const vb = curData?.vms.find((v) => v.id === hr.b);
+        const bothWorking = va?.activity === "working" && vb?.activity === "working";
+        const eitherWorking = va?.activity === "working" || vb?.activity === "working";
+        const mat = hr.tube.material as THREE.MeshBasicMaterial;
+        mat.opacity = bothWorking ? 0.68 : eitherWorking ? 0.22 : 0.06;
+        if (bothWorking && shouldPulseHandoff) {
+          spawnHandoffPacket(hr.curve, hr.color);
+        }
+      });
+
+      if (shouldPulseHandoff) {
+        (["vm1", "vm2", "vm3", "vm4"] as const).forEach((vid) => {
+          const vm = curData?.vms.find((v) => v.id === vid);
+          const oracleVm = curData?.vms.find((v) => v.id === "oracle");
+          if (vm?.activity === "working" && oracleVm?.activity === "working") {
+            spawnHandoffPacket(routes[vid].curve, routes[vid].color);
+          }
+        });
+      }
 
       for (let i = activeFlights.length - 1; i >= 0; i--) {
         const p = activeFlights[i];
@@ -987,6 +966,33 @@ export default function OfficeScene({
 
     animate();
 
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downX = 0;
+    let downY = 0;
+    const onPointerDown = (e: PointerEvent) => {
+      downX = e.clientX;
+      downY = e.clientY;
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const roots = (Object.keys(studios) as NodeId[]).map((id) => studios[id].g);
+      const hits = raycaster.intersectObjects(roots, true);
+      if (hits.length > 0) {
+        let obj: THREE.Object3D | null = hits[0].object;
+        while (obj && !obj.userData?.nodeId) {
+          obj = obj.parent;
+        }
+        const nid = obj?.userData?.nodeId as NodeId | undefined;
+        if (nid) onSelect(nid);
+      }
+    };
+    renderer.domElement.addEventListener("pointerdown", onPointerDown);
+    renderer.domElement.addEventListener("pointerup", onPointerUp);
+
     const onResize = () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
@@ -997,6 +1003,8 @@ export default function OfficeScene({
     return () => {
       disposed = true;
       cancelAnimationFrame(raf);
+      renderer.domElement.removeEventListener("pointerdown", onPointerDown);
+      renderer.domElement.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("resize", onResize);
       controls.dispose();
       renderer.dispose();

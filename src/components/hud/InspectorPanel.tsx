@@ -9,6 +9,7 @@ interface InspectorPanelProps {
   data: WorkforceStatus | null;
   selectedId: NodeId;
   open: boolean;
+  onSelect: (id: NodeId) => void;
   onClose: () => void;
   onZoom: (dir: number) => void;
   onToggleRotate: () => void;
@@ -16,17 +17,11 @@ interface InspectorPanelProps {
   onOpenChat?: (target: ChatTarget) => void;
 }
 
-function ratioPct(val?: string): number {
-  const m = /(\d+)\s*\/\s*(\d+)/.exec(val ?? "");
-  if (m) return Math.min(100, Math.round((Number(m[1]) / Math.max(1, Number(m[2]))) * 100));
-  const p = /(\d+)%/.exec(val ?? "");
-  return p ? Number(p[1]) : 0;
-}
-
 export default function InspectorPanel({
   data,
   selectedId,
   open,
+  onSelect,
   onClose,
   onZoom,
   onToggleRotate,
@@ -36,22 +31,8 @@ export default function InspectorPanel({
   const isBoss = selectedId === "boss";
   const vm = data?.vms.find((v) => v.id === selectedId);
   const boss = data?.boss;
-
-  const badgeText = isBoss
-    ? "BOSS"
-    : vm?.status === "sleeping"
-    ? "SLEEPING"
-    : (vm?.activity ?? "ready").toUpperCase();
-
-  const badgeClass = isBoss
-    ? "bg-amber-100 text-amber-800"
-    : vm?.status === "sleeping"
-    ? "bg-amber-100 text-amber-800"
-    : vm?.status === "degraded"
-    ? "bg-rose-100 text-rose-800"
-    : vm?.activity === "working"
-    ? "bg-blue-100 text-blue-800"
-    : "bg-emerald-100 text-emerald-800";
+  const onlineCount = data?.vms.filter((v) => v.status === "online").length ?? 0;
+  const workingCount = data?.vms.filter((v) => v.activity === "working").length ?? 0;
 
   return (
     <div className="fixed top-[72px] right-4 z-15 flex items-start gap-2.5 pointer-events-none">
@@ -79,101 +60,96 @@ export default function InspectorPanel({
             exit={{ opacity: 0, x: 16 }}
             className="glass pointer-events-auto w-[285px] sm:w-[310px] max-h-[calc(100vh-155px)] overflow-y-auto rounded-2xl p-4"
           >
-            <div className="flex items-start justify-between gap-2 mb-2.5">
+            <div className="flex items-start justify-between gap-2 mb-3">
               <div>
                 <div className="text-[10px] font-bold text-blue-600 uppercase tracking-wider">
-                  {isBoss ? "OWNER · TELEGRAM" : `${vm?.tier ?? "AGENT"} · ${selectedId.toUpperCase()}`}
+                  TEAM ROSTER · {onlineCount}/{data?.vms.length ?? 5} ONLINE
                 </div>
                 <h2 className="text-base font-extrabold text-slate-900 mt-0.5">
-                  {isBoss ? boss?.name ?? "Ashok (Boss)" : vm?.name ?? "Nila"}
+                  Workforce Roster
                 </h2>
                 <p className="text-[11px] text-slate-500">
-                  {isBoss ? boss?.role : `${vm?.role ?? ""} · ${vm?.host ?? ""}`}
+                  {workingCount > 0 ? `${workingCount} working · click any worker for left VM stats` : "Idle / Break time · click any worker"}
                 </p>
               </div>
-              <div className="flex items-center gap-1.5">
-                <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${badgeClass}`}>
-                  {badgeText}
-                </span>
-                <button
-                  onClick={onClose}
-                  className="w-6 h-6 rounded-lg hover:bg-slate-200/70 text-slate-500 grid place-items-center cursor-pointer"
-                  title="Close Inspector"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
+              <button
+                onClick={onClose}
+                className="w-6 h-6 rounded-lg hover:bg-slate-200/70 text-slate-500 grid place-items-center cursor-pointer"
+                title="Close Roster"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
             </div>
 
-        <div className="my-2 px-2.5 py-2 rounded-xl bg-blue-500/10 border border-blue-500/20 text-[11.5px] font-semibold text-blue-900">
-          {isBoss ? boss?.task ?? "Watching workforce" : vm?.task ?? "Waiting for telemetry..."}
-        </div>
-
-        {!isBoss && vm && (
-          <>
-            <div className="my-2">
-              <div className="flex justify-between text-[11px] mb-1">
-                <span className="text-slate-500">Task Progress</span>
-                <strong className="text-slate-900">{vm.progress}%</strong>
-              </div>
-              <div className="h-1.5 rounded-full bg-slate-200 overflow-hidden">
-                <div className="h-full bg-blue-600 transition-all duration-300" style={{ width: `${vm.progress}%` }} />
-              </div>
-            </div>
-
-            <div className="my-2">
-              <div className="flex justify-between text-[11px] mb-1">
-                <span className="text-slate-500">Memory</span>
-                <strong className="text-slate-900">{vm.ram}</strong>
-              </div>
-              <div className="h-1.5 rounded-full bg-slate-200 overflow-hidden">
-                <div className="h-full bg-indigo-500 transition-all duration-300" style={{ width: `${ratioPct(vm.ram)}%` }} />
-              </div>
-            </div>
-
-            <div className="my-2">
-              <div className="flex justify-between text-[11px] mb-1">
-                <span className="text-slate-500">/data Disk</span>
-                <strong className="text-slate-900">{vm.disk}</strong>
-              </div>
-              <div className="h-1.5 rounded-full bg-slate-200 overflow-hidden">
-                <div className="h-full bg-emerald-500 transition-all duration-300" style={{ width: `${ratioPct(vm.disk)}%` }} />
-              </div>
-            </div>
-
-            <div className="text-[11px] text-slate-500 mt-2">
-              Host: <strong className="text-slate-800 font-mono">{vm.host}</strong>
-            </div>
-            <div className="text-[11px] text-slate-500 mt-0.5">
-              SSH: <strong className="text-slate-800">{vm.connectivity}</strong>
-              {" · "}Agent: <strong className="text-slate-800">{vm.agentHealth}</strong>
-            </div>
-            <div className="text-[11px] text-slate-500 mt-0.5">
-              Model: <strong className="text-slate-800">{vm.model}</strong>
-            </div>
-            <div className="text-[11px] text-slate-500 mt-0.5">
-              Uptime: <strong className="text-slate-800">{vm.uptime}</strong>
-            </div>
-
-            <div className="mt-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200 font-mono text-[10px] text-slate-700 max-h-40 overflow-y-auto leading-relaxed">
-              {vm.logs.map((l, idx) => (
-                <div key={idx} className="whitespace-pre-wrap break-words py-0.5 border-b border-slate-100 last:border-b-0">
-                  {l}
+            <div className="space-y-1.5">
+              <button
+                onClick={() => onSelect("boss")}
+                className={`w-full text-left px-3 py-2 rounded-xl border transition cursor-pointer flex items-center justify-between gap-2 ${
+                  selectedId === "boss"
+                    ? "bg-amber-50 border-amber-300"
+                    : "bg-white/60 border-slate-200/70 hover:bg-slate-50"
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-slate-900 truncate">{boss?.name ?? "Ashok (Boss)"}</div>
+                  <div className="text-[10.5px] text-slate-500 truncate">{boss?.task ?? "Watching workforce"}</div>
                 </div>
-              ))}
+                <span className="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 shrink-0">
+                  BOSS
+                </span>
+              </button>
+
+              {(data?.vms ?? []).map((v) => {
+                const isSel = selectedId === v.id;
+                const pill =
+                  v.status === "sleeping"
+                    ? "bg-amber-100 text-amber-800"
+                    : v.status === "degraded"
+                    ? "bg-rose-100 text-rose-800"
+                    : v.activity === "working"
+                    ? "bg-sky-100 text-sky-800"
+                    : "bg-emerald-100 text-emerald-800";
+                const label =
+                  v.status === "sleeping"
+                    ? "SLEEP"
+                    : v.status === "degraded"
+                    ? "OFFLINE"
+                    : v.activity === "working"
+                    ? `${v.progress}%`
+                    : "BREAK";
+                return (
+                  <button
+                    key={v.id}
+                    onClick={() => onSelect(v.id)}
+                    className={`w-full text-left px-3 py-2 rounded-xl border transition cursor-pointer flex items-center justify-between gap-2 ${
+                      isSel
+                        ? "bg-blue-50 border-blue-300"
+                        : "bg-white/60 border-slate-200/70 hover:bg-slate-50"
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-slate-900 truncate">
+                        {v.name} <span className="text-[10px] font-medium text-slate-400">({v.id.toUpperCase()})</span>
+                      </div>
+                      <div className="text-[10.5px] text-slate-500 truncate">{v.role}</div>
+                    </div>
+                    <span className={`text-[9.5px] font-bold px-2 py-0.5 rounded-full shrink-0 ${pill}`}>
+                      {label}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
             {onOpenChat && (
               <button
-                onClick={() => onOpenChat(vm.id as ChatTarget)}
-                className="mt-2.5 w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+                onClick={() => onOpenChat((isBoss ? "group" : vm?.id ?? "group") as ChatTarget)}
+                className="mt-3 w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer"
               >
                 <MessageSquare className="w-3.5 h-3.5" />
-                Message {vm.name} in Group Chat
+                {isBoss ? "Open Team Group Chat" : `Message ${vm?.name ?? "Agent"}`}
               </button>
             )}
-          </>
-        )}
           </motion.aside>
         )}
       </AnimatePresence>

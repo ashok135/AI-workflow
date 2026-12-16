@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import OfficeScene from "@/components/three/OfficeScene";
 import TopBar from "@/components/hud/TopBar";
 import InspectorPanel from "@/components/hud/InspectorPanel";
+import LeftWorkerBar from "@/components/hud/LeftWorkerBar";
 import BottomDock from "@/components/hud/BottomDock";
 import GroupChatPanel, { type ChatTarget } from "@/components/hud/GroupChatPanel";
 import HermesDashboardPanel from "@/components/hud/HermesDashboardPanel";
@@ -150,10 +151,19 @@ export default function HomePage() {
         initialTarget={chatTarget}
       />
 
+      <LeftWorkerBar
+        data={data}
+        selectedId={selectedId}
+        open={inspectorOpen}
+        onSelect={handleFocus}
+        onClose={() => setInspectorOpen(false)}
+      />
+
       <InspectorPanel
         data={data}
         selectedId={selectedId}
         open={inspectorOpen}
+        onSelect={handleFocus}
         onClose={() => setInspectorOpen(false)}
         onZoom={(dir) => setZoomSignal((prev) => (dir > 0 ? Math.abs(prev) + 1 : -(Math.abs(prev) + 1)))}
         onToggleRotate={() => setAutoRotate((r) => !r)}
