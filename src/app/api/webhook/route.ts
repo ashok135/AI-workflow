@@ -5,6 +5,14 @@ import { pushWebhookEvent, recordWorkflowHook } from "@/lib/ssh-prober";
 const nodes = ["boss", "oracle", "vm1", "vm2", "vm3", "vm4"];
 
 export async function POST(request: Request) {
+  const expected = (process.env.NILATRACK_WEBHOOK_TOKEN || process.env.NILATRACK_EXEC_TOKEN || "").trim();
+  if (expected) {
+    const auth = request.headers.get("authorization") ?? "";
+    const hdr = request.headers.get("x-nilatrack-token") ?? "";
+    if (auth !== `Bearer ${expected}` && hdr !== expected) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+  }
   try {
     const body = await request.json();
     const { from, to, dir } = body;

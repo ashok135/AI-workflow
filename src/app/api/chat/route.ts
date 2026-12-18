@@ -191,7 +191,7 @@ async function askWorkerVm(vmId: WorkerId, prompt: string, sender: "oracle" | "b
       });
       return { ok: false, text: `${vm.name} returned no response.` };
     }
-    pushWebhookEvent({ id: vmId, from: vmId, to: sender, dir: "to_manager", task: caption({task:"Reply · "+text,dir:"to_manager"}), progress: 100 });
+    pushWebhookEvent({ id: vmId, from: vmId, to: sender, dir: "to_manager", task: caption({task:"Reply · "+text,dir:"to_manager"}), progress: 25 });
     return { ok: true, text };
   } catch (err) {
     const code = err && typeof err === "object" && "code" in err ? ` (${String(err.code)})` : "";
@@ -358,22 +358,34 @@ async function runGroupTalk(bossText: string): Promise<{ failures: string[] }> {
       reply.text
     );
     thread.push(`${reply.ok ? VM_SSH[step.vm].name : "Orchestrator"}: ${reply.text}`);
-    if (!reply.ok) failures.push(VM_SSH[step.vm].name);
+    if (!reply.ok) {
+      failures.push(VM_SSH[step.vm].name);
+      addMsg("system", "Orchestrator", "group", `Halted downstream chain because prerequisite worker (${VM_SSH[step.vm].name}) failed.`);
+      break;
+    }
   }
 
   const workerNames = chain.map((c) => VM_SSH[c.vm].name).join(" → ");
   const wrapMsg = failures.length > 0
-    ? `Worker request failed for: ${failures.join(", ")}. Other responses are recorded above. Task completion has not been verified.`
+    ? `Worker chain halted due to failure in: ${failures.join(", ")}. Completion has not been verified.`
     : `Responses received from ${workerNames}. Task completion has not been independently verified.`;
   addMsg("oracle", "Nila (Manager)", "group", wrapMsg);
   pushWebhookEvent({
     id: "boss",
     dir: "to_boss",
-    task: failures.length > 0 ? "Worker request failures" : "Worker responses received; completion unverified",
-    progress: failures.length > 0 ? 0 : 100,
+    task: failures.length > 0 ? "Worker chain halted on failure" : "Worker replies received; awaiting verification",
+    progress: failures.length > 0 ? 0 : 25,
     activity: failures.length > 0 ? "degraded" : "ready",
   });
   return { failures };
+}
+
+function isAuthorizedLocalExec(req: Request): boolean {
+  const expected = process.env.NILATRACK_EXEC_TOKEN?.trim();
+  if (!expected) return true;
+  const auth = req.headers.get("authorization") ?? "";
+  const hdr = req.headers.get("x-nilatrack-token") ?? "";
+  return auth === `Bearer ${expected}` || hdr === expected;
 }
 
 export async function GET() {
@@ -395,6 +407,9 @@ export async function POST(req: Request) {
       },
       { status: 501 }
     );
+  }
+  if (!isAuthorizedLocalExec(req)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const body = (await req.json().catch(() => ({}))) as { action?: string; target?: ChatTarget; message?: string };
   if (body.action === "new_session") {
