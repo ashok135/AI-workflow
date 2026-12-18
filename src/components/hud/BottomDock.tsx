@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { motion } from "framer-motion";
 import type { NodeId, WorkforceStatus } from "@/types/workforce";
 
@@ -75,6 +76,13 @@ export default function BottomDock({ data, selectedId, onSelect }: BottomDockPro
             </span>
           </button>
         ))}
+        <span className="text-slate-300 px-1 text-[10px]">|</span>
+        <Link href="/privacy" className="px-1.5 py-1 text-[10.5px] font-medium text-slate-500 hover:text-slate-800">
+          Privacy
+        </Link>
+        <Link href="/terms" className="px-1.5 py-1 text-[10.5px] font-medium text-slate-500 hover:text-slate-800">
+          Terms
+        </Link>
       </div>
     </motion.nav>
   );

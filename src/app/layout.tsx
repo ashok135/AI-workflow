@@ -5,6 +5,9 @@ export const metadata: Metadata = {
   title: "NilaTrack — Team Office",
   description:
     "Interactive office and message command center for Boss, Nila (Oracle), Personal Assistant (VM1), Video Editor (VM2), YouTube Manager (VM3), and n8n Manager (VM4).",
+  verification: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+    ? { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }
+    : undefined,
 };
 
 export default function RootLayout({
