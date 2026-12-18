@@ -5,6 +5,7 @@ import { buildLoft } from "./loft";
 import { disposeScene } from "./forms";
 import { seats, names, colors } from "../studio/paint";
 import type { Letter } from "../studio/Mail";
+import { getWorkerStageTag } from "@/lib/workerStage";
 import type { NodeId, WorkforceStatus } from "@/types/workforce";
 
 interface OfficeSceneProps {
@@ -284,8 +285,7 @@ export default function OfficeScene(props: OfficeSceneProps) {
         const reading = p.reading && p.letter?.to === id;
         person.update(
           t,
-          vm?.activity === "working" ||
-            !!(p.letter?.demo && p.letter.from === id),
+          vm?.activity === "working",
           vm?.activity === "sleeping",
           reading,
         );
@@ -318,6 +318,7 @@ export default function OfficeScene(props: OfficeSceneProps) {
       <canvas aria-label="3D studio. Drag to orbit, scroll to zoom, select a desk for details." />
       {seats.map((id, i) => {
         const vm = props.data?.vms.find((v) => v.id === id);
+        const stageTag = getWorkerStageTag(vm);
         const state =
           id === "boss"
             ? "Online"
@@ -355,6 +356,7 @@ export default function OfficeScene(props: OfficeSceneProps) {
                     : id.toUpperCase()}
               </b>
               {names[id]}
+              {stageTag && <em className="work-tag">{stageTag}</em>}
               <i className={"dot " + state} aria-label={state} />
             </button>
           </div>

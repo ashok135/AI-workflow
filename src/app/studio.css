@@ -151,8 +151,10 @@
   position: absolute;
   transform: translateX(-50%);
   display: flex;
-  align-items: end;
-  justify-content: center;
+  flex-direction: column-reverse;
+  align-items: center;
+  justify-content: start;
+  gap: 4px;
   cursor: pointer;
 }
 .seat span {
@@ -482,6 +484,25 @@
 .desk-pin b {
   font-size: 0.8em;
   letter-spacing: 0.045em;
+}
+.work-tag {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #0b1324;
+  background: #38bdf8;
+  border-radius: 999px;
+  padding: 2px 7px;
+  white-space: nowrap;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+}
+.live-queue {
+  font-size: 11px;
+  font-weight: 700;
+  color: #7dd3fc;
+  padding: 0 8px;
+  white-space: nowrap;
 }
 .desk-pin:hover,
 .desk-pin.picked {

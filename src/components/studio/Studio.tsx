@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { paint, seats, colors, names, desk } from "./paint";
 import type { NodeId, WorkforceStatus } from "@/types/workforce";
 import type { Letter } from "./Mail";
+import { getWorkerStageTag } from "@/lib/workerStage";
 
 export default function Studio({
   data,
@@ -54,7 +55,6 @@ export default function Studio({
       const status = Object.fromEntries(
         data?.vms.map((vm) => [vm.id, vm.activity]) ?? [],
       );
-      if (letter?.demo) status[letter.from] = "working";
       render(time, status, reading ? letter?.to : undefined);
     };
     frame = requestAnimationFrame(draw);
@@ -78,6 +78,7 @@ export default function Studio({
         {seats.map((id, i) => {
           const [x, y] = desk(i, narrow);
           const vm = data?.vms.find((v) => v.id === id);
+          const stageTag = getWorkerStageTag(vm);
           const status =
             id === "boss"
               ? "Online"
@@ -129,6 +130,7 @@ export default function Studio({
                   {names[id]}
                   <i className={"dot " + status} />
                 </span>
+                {stageTag && <em className="work-tag">{stageTag}</em>}
               </button>
             </div>
           );

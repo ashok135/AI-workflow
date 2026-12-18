@@ -141,7 +141,7 @@ function deriveTask(
 
   if (vmId === "vm1") {
     if (logs.length > 0 && logs[0] !== "IDLE") {
-      return { task: "Managing briefings, tasks & notes", progress: 55, activity: "working" };
+      return { task: "Getting details · Updating briefings & tasks", progress: 55, activity: "working" };
     }
     if (extra.length > 0) return { task: `Ready · ${path.basename(extra[0])}`, progress: 0, activity: "ready" };
     return { task: "Waiting for work · Personal Assistant Ready", progress: 0, activity: "ready" };
@@ -150,11 +150,11 @@ function deriveTask(
   if (vmId === "vm2") {
     const isRunning = logs.length > 0 && logs[0] !== "IDLE";
     if (isRunning) {
-      if (joined.includes("render_router") || joined.includes("render.mjs")) return { task: "Rendering viral-16-styles 3D frames", progress: 65, activity: "working" };
-      if (joined.includes("agy")) return { task: "Antigravity scene / thumbnail boost", progress: 45, activity: "working" };
-      if (joined.includes("ffmpeg")) return { task: "Encoding MP4 + audio mix", progress: 85, activity: "working" };
-      if (joined.includes("hermes")) return { task: "Video AI scripting & composing", progress: 35, activity: "working" };
-      return { task: "Rendering video composition", progress: 50, activity: "working" };
+      if (joined.includes("render_router") || joined.includes("render.mjs")) return { task: "Editing · Rendering 1080p frames", progress: 65, activity: "working" };
+      if (joined.includes("agy")) return { task: "Start generating script & visuals (agy)", progress: 45, activity: "working" };
+      if (joined.includes("ffmpeg")) return { task: "Editing · Encoding MP4 + audio mix", progress: 85, activity: "working" };
+      if (joined.includes("hermes")) return { task: "Start generating video script & plan", progress: 35, activity: "working" };
+      return { task: "Editing video composition", progress: 50, activity: "working" };
     }
     const mp4 = extra.find((l) => l.endsWith(".mp4"));
     if (mp4) {
@@ -168,8 +168,8 @@ function deriveTask(
     if (logs.length > 0 && logs[0] !== "IDLE") {
       if (joined.includes("youtube_upload")) return { task: "Uploading to DeepMinute YouTube", progress: 75, activity: "working" };
       if (joined.includes("upload_to_drive") || joined.includes("sync_sheet")) return { task: "Syncing Google Drive / Sheet", progress: 65, activity: "working" };
-      if (joined.includes("generate_thumbnail")) return { task: "Generating YouTube thumbnail", progress: 60, activity: "working" };
-      return { task: "Researching topics & preparing assets", progress: 55, activity: "working" };
+      if (joined.includes("generate_thumbnail")) return { task: "Editing YouTube thumbnail", progress: 60, activity: "working" };
+      return { task: "Getting details · Researching topics", progress: 55, activity: "working" };
     }
     if (extra.length > 0) return { task: `Ready · ${path.basename(extra[0])}`, progress: 0, activity: "ready" };
     return { task: "Waiting for work · YouTube Manager Ready", progress: 0, activity: "ready" };

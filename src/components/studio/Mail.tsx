@@ -9,7 +9,6 @@ import {
 import {
   Mail,
   Play,
-  Square,
   ArrowRight,
   CircleAlert,
   History,
@@ -24,41 +23,8 @@ export type Letter = {
   to: NodeId;
   message: string;
   failed?: boolean;
-  demo?: boolean;
   replay?: boolean;
 };
-const example: Letter[] = [
-  {
-    from: "boss",
-    to: "oracle",
-    message: "Let’s make a launch video.",
-    demo: true,
-  },
-  {
-    from: "oracle",
-    to: "vm2",
-    message: "Creating the launch video…",
-    demo: true,
-  },
-  {
-    from: "vm2",
-    to: "vm3",
-    message: "Video ready. Checking the cut…",
-    demo: true,
-  },
-  {
-    from: "vm3",
-    to: "oracle",
-    message: "Review passed. Sending it back!",
-    demo: true,
-  },
-  {
-    from: "oracle",
-    to: "boss",
-    message: "Your video is ready to watch!",
-    demo: true,
-  },
-];
 
 function route(e: FlowEvent): Letter | null {
   if (e.inferred) return null;
@@ -96,7 +62,7 @@ export function useMail() {
       setHistory((old) => [...incoming].reverse().concat(old).slice(0, 30));
       if (fresh.length)
         setQueue((old) =>
-          old.filter((l) => !l.demo && !l.replay).concat(fresh),
+          old.filter((l) => !l.replay).concat(fresh),
         );
     }
   }, []);
@@ -142,13 +108,9 @@ export function useMail() {
     waiting: queue.length,
     replay: (l: Letter) =>
       setQueue((q) => [
-        ...q.filter((i) => !i.demo && !i.replay),
+        ...q.filter((i) => !i.replay),
         { ...l, replay: true },
       ]),
-    toggle: () =>
-      setQueue((q) =>
-        q.length ? q.filter((l) => !l.demo && !l.replay) : [...example],
-      ),
   };
 }
 
@@ -204,31 +166,17 @@ export function MailBar({ mail }: { mail: MailState }) {
         {current ? (
           <>
             <span>
-              {current.demo ? "Demo" : current.replay ? "Replay" : "Route"}
+              {current.replay ? "Replay" : "Route"}
             </span>
             <RouteText item={current} />
           </>
         ) : (
-          <>Message flow</>
+          <>Live message flow</>
         )}
       </div>
-      <button
-        className="demo"
-        disabled={!!current && !current.demo && !current.replay}
-        onClick={mail.toggle}
-      >
-        {current?.demo || current?.replay ? (
-          <>
-            <Square size={13} fill="currentColor" /> Stop
-          </>
-        ) : current ? (
-          waiting + " in queue"
-        ) : (
-          <>
-            <Play size={13} fill="currentColor" /> Play demo
-          </>
-        )}
-      </button>
+      {current && waiting > 0 && (
+        <span className="live-queue">{waiting} in queue</span>
+      )}
     </div>
   );
 }
