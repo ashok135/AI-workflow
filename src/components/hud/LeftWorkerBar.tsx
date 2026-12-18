@@ -10,6 +10,7 @@ interface LeftWorkerBarProps {
   open: boolean;
   onSelect: (id: NodeId) => void;
   onClose: () => void;
+  onMessage:()=>void;
 }
 
 function ratioPct(val?: string): number {
@@ -33,7 +34,7 @@ export default function LeftWorkerBar({
   selectedId,
   open,
   onSelect,
-  onClose,
+  onClose,onMessage,
 }: LeftWorkerBarProps) {
   const isBoss = selectedId === "boss";
   const vm = data?.vms.find((v) => v.id === selectedId);
@@ -45,7 +46,7 @@ export default function LeftWorkerBar({
     : vm?.status === "sleeping"
     ? "SLEEPING"
     : vm?.status === "degraded"
-    ? "OFFLINE"
+    ? vm.connectivity==="unreachable"?"UNREACHABLE":"OFFLINE"
     : vm?.activity === "working"
     ? "WORKING"
     : "READY";
@@ -70,6 +71,7 @@ export default function LeftWorkerBar({
           exit={{ opacity: 0, x: -24 }}
           className="fixed top-[72px] left-4 z-15 glass w-[300px] sm:w-[325px] max-h-[calc(100vh-155px)] overflow-y-auto rounded-2xl p-3.5"
         >
+          <button className="md:hidden w-full mb-3 rounded-lg bg-indigo-600 text-white p-2 text-sm" onClick={onMessage}>Message {isBoss?"team":vm?.name??selectedId}</button>
           {/* Quick VM switcher */}
           <div className="flex items-center justify-between gap-1.5 mb-2.5">
             <div className="flex flex-wrap gap-1">

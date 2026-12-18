@@ -5,13 +5,21 @@ import OfficeScene from "@/components/three/OfficeScene";
 import TopBar from "@/components/hud/TopBar";
 import InspectorPanel from "@/components/hud/InspectorPanel";
 import LeftWorkerBar from "@/components/hud/LeftWorkerBar";
-import BottomDock from "@/components/hud/BottomDock";
-import GroupChatPanel, { type ChatTarget } from "@/components/hud/GroupChatPanel";
+import Studio from "@/components/studio/Studio";
+import { Flight, MailBar, useMail } from "@/components/studio/Mail";
+import "./studio.css";
+import GroupChatPanel, {
+  type ChatTarget,
+} from "@/components/hud/GroupChatPanel";
 import HermesDashboardPanel from "@/components/hud/HermesDashboardPanel";
 import type { NodeId, WorkforceStatus } from "@/types/workforce";
 
 export default function HomePage() {
   const [data, setData] = useState<WorkforceStatus | null>(null);
+  const [three, setThree] = useState(true);
+  const [paused, setPaused] = useState(false);
+  const mail = useMail();
+  const accept = mail.accept;
   const [selectedId, setSelectedId] = useState<NodeId>("oracle");
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [focusTarget, setFocusTarget] = useState<NodeId | "all">("all");
@@ -23,28 +31,44 @@ export default function HomePage() {
   const [hermesOpen, setHermesOpen] = useState(false);
   const [chatTarget, setChatTarget] = useState<ChatTarget>("group");
 
+  const [syncFailed, setSyncFailed] = useState(false);
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    let timer = 0;
     const poll = async () => {
       try {
-        const res = await fetch("/api/status", { cache: "no-store" });
-        if (res.ok && active) {
-          setData(await res.json());
+        const res = await fetch("/api/status", {
+          cache: "no-store",
+          signal: AbortSignal.any([
+            controller.signal,
+            AbortSignal.timeout(21000),
+          ]),
+        });
+        if (!res.ok) throw new Error("Status unavailable");
+        const next = await res.json();
+        if (!Array.isArray(next.vms) || !next.sync)
+          throw new Error("Invalid status");
+        if (!controller.signal.aborted) {
+          setSyncFailed(false);
+          setData(next);
+          if (Array.isArray(next.events)) accept(next.events);
         }
       } catch {
-        // Ignore transient network errors
+        if (!controller.signal.aborted) setSyncFailed(true);
+      } finally {
+        if (!controller.signal.aborted) timer = window.setTimeout(poll, 5000);
       }
     };
     poll();
-    const timer = setInterval(poll, 5000);
     return () => {
-      active = false;
-      clearInterval(timer);
+      controller.abort();
+      clearTimeout(timer);
     };
-  }, []);
+  }, [accept]);
 
   const handleFocus = useCallback((target: NodeId | "all") => {
     if (target !== "all") {
+      setChatOpen(false);
       setSelectedId(target);
       setInspectorOpen(true);
     } else {
@@ -60,7 +84,12 @@ export default function HomePage() {
       const low = q.toLowerCase().trim();
       if (!low) return;
       if (low.includes("boss") || low.includes("ashok")) handleFocus("boss");
-      else if (low.includes("nila") || low.includes("oracle") || low.includes("coordinator")) handleFocus("oracle");
+      else if (
+        low.includes("nila") ||
+        low.includes("oracle") ||
+        low.includes("coordinator")
+      )
+        handleFocus("oracle");
       else if (
         low.includes("assist") ||
         low.includes("brief") ||
@@ -116,33 +145,73 @@ export default function HomePage() {
         handleFocus("vm4");
       else if (low.includes("manager")) handleFocus("oracle");
     },
-    [handleFocus]
+    [handleFocus],
   );
 
   return (
-    <main className="relative w-screen h-screen overflow-hidden">
-      <OfficeScene
-        data={data}
-        selectedId={selectedId}
-        focusTarget={focusTarget}
-        focusTrigger={focusTrigger}
-        zoomSignal={zoomSignal}
-        autoRotate={autoRotate}
-        onSelect={handleFocus}
-      />
-
+    <main
+      className={
+        "relative w-screen h-dvh overflow-hidden " + (three ? "world" : "pixel")
+      }
+    >
+      {three ? (
+        <OfficeScene
+          data={data}
+          letter={mail.current}
+          reading={mail.reading}
+          chat={chatOpen}
+          paused={paused}
+          onFallback={() => setThree(false)}
+          focusTarget={focusTarget}
+          focusTrigger={focusTrigger}
+          zoomSignal={zoomSignal}
+          autoRotate={autoRotate}
+          onSelect={handleFocus}
+        />
+      ) : (
+        <Studio
+          data={data}
+          letter={mail.current}
+          reading={mail.reading}
+          select={handleFocus}
+          chat={chatOpen}
+          paused={paused}
+        />
+      )}
+      {mail.current && (
+        <Flight
+          arrive={mail.arrive}
+          letter={mail.current}
+          finish={mail.finish}
+        />
+      )}
       <TopBar
+        syncFailed={syncFailed}
+        three={three}
+        onSwitch={() => {
+          handleFocus("all");
+          setThree((v) => !v);
+        }}
+        paused={paused}
+        onPause={() => setPaused((v) => !v)}
         data={data}
         searchQuery={searchQuery}
         onSearch={handleSearch}
         onFocus={handleFocus}
         chatOpen={chatOpen}
-        onToggleChat={() => setChatOpen((v) => !v)}
+        onToggleChat={() => {
+          handleFocus("all");
+          setChatTarget("group");
+          setChatOpen((v) => !v);
+        }}
         hermesOpen={hermesOpen}
         onToggleHermes={() => setHermesOpen((v) => !v)}
       />
 
-      <HermesDashboardPanel open={hermesOpen} onClose={() => setHermesOpen(false)} />
+      <HermesDashboardPanel
+        open={hermesOpen}
+        onClose={() => setHermesOpen(false)}
+      />
 
       <GroupChatPanel
         open={chatOpen}
@@ -156,6 +225,11 @@ export default function HomePage() {
         selectedId={selectedId}
         open={inspectorOpen}
         onSelect={handleFocus}
+        onMessage={() => {
+          handleFocus("all");
+          setChatTarget(selectedId === "boss" ? "group" : selectedId);
+          setChatOpen(true);
+        }}
         onClose={() => setInspectorOpen(false)}
       />
 
@@ -165,16 +239,21 @@ export default function HomePage() {
         open={inspectorOpen}
         onSelect={handleFocus}
         onClose={() => setInspectorOpen(false)}
-        onZoom={(dir) => setZoomSignal((prev) => (dir > 0 ? Math.abs(prev) + 1 : -(Math.abs(prev) + 1)))}
+        onZoom={(dir) =>
+          setZoomSignal((prev) =>
+            dir > 0 ? Math.abs(prev) + 1 : -(Math.abs(prev) + 1),
+          )
+        }
         onToggleRotate={() => setAutoRotate((r) => !r)}
         onReset={() => handleFocus("all")}
         onOpenChat={(t) => {
+          handleFocus("all");
           setChatTarget(t);
           setChatOpen(true);
         }}
       />
 
-      <BottomDock data={data} selectedId={selectedId} onSelect={handleFocus} />
+      <MailBar mail={mail} />
     </main>
   );
 }

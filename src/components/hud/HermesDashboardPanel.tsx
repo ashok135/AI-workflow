@@ -105,7 +105,7 @@ export default function HermesDashboardPanel({ open, onClose }: HermesDashboardP
                     </span>
                   </div>
                   <p className="text-xs text-slate-500">
-                    Live read-only SSH probe across Oracle + VM1–VM4 · {data ? `Synced ${data.timestamp}` : "Connecting..."}
+                    {err ? "Check failed · previous results may be stale" : isSyncing ? "Checking connections…" : data ? `Checked at ${data.timestamp} · ${onlineVms} of ${totalVms} responded` : "Waiting for status"}
                   </p>
                 </div>
               </div>
@@ -117,7 +117,7 @@ export default function HermesDashboardPanel({ open, onClose }: HermesDashboardP
                   className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-bold transition cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`} />
-                  <span>{isSyncing ? "Syncing SSH..." : "Refresh SSH"}</span>
+                  <span>{isSyncing ? "Checking…" : "Refresh status"}</span>
                 </button>
                 <button
                   onClick={onClose}

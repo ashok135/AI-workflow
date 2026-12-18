@@ -51,8 +51,8 @@ export default function GroupChatPanel({ open, onClose, data, initialTarget }: G
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (initialTarget) setTarget(initialTarget);
-  }, [initialTarget]);
+    if (open && initialTarget) setTarget(initialTarget);
+  }, [initialTarget,open]);
 
   useEffect(() => {
     if (!open) return;
@@ -119,7 +119,7 @@ export default function GroupChatPanel({ open, onClose, data, initialTarget }: G
       });
       const json = await res.json().catch(() => ({}));
       if (Array.isArray(json.messages)) setMessages(json.messages);
-      if (!res.ok && !Array.isArray(json.messages)) {
+      if (!res.ok) {
         setMessages((prev) => [
           ...prev,
           {
@@ -159,7 +159,7 @@ export default function GroupChatPanel({ open, onClose, data, initialTarget }: G
           className={`fixed z-40 glass rounded-2xl flex flex-col overflow-hidden pointer-events-auto shadow-2xl border border-slate-200/90 transition-all duration-200 ${
             expanded
               ? "inset-2 sm:inset-5"
-              : "inset-x-2 top-[68px] bottom-2 sm:inset-x-auto sm:left-4 sm:top-[74px] sm:bottom-4 sm:w-[560px] lg:w-[620px]"
+              : "inset-x-2 bottom-2 h-[53dvh] md:inset-x-auto md:right-3 md:top-[74px] md:bottom-4 md:h-auto md:w-[390px]"
           }`}
         >
           {/* Header */}
@@ -170,13 +170,13 @@ export default function GroupChatPanel({ open, onClose, data, initialTarget }: G
               </span>
               <div className="min-w-0">
                 <div className="text-sm sm:text-base font-extrabold text-slate-900 truncate flex items-center gap-2">
-                  <span>AI Company Group Chat</span>
+                  <span>Team chat</span>
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
                     {currentSession}
                   </span>
                 </div>
                 <div className="text-[11px] sm:text-xs text-slate-500 truncate">
-                  {data?.vms.filter((v) => v.status === "online").length ?? 0}/5 agents online · Live Telegram & VM Sync
+                  {data?.vms.filter((v) => v.status === "online").length ?? 0}/5 agents online
                 </div>
               </div>
             </div>
@@ -187,7 +187,7 @@ export default function GroupChatPanel({ open, onClose, data, initialTarget }: G
                 title="Start New Session"
               >
                 <PlusCircle className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">New Session</span>
+                <span className="hidden sm:inline">New</span>
               </button>
               <button
                 onClick={() => setExpanded((v) => !v)}

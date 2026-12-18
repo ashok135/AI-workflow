@@ -35,8 +35,8 @@ export default function InspectorPanel({
   const workingCount = data?.vms.filter((v) => v.activity === "working").length ?? 0;
 
   return (
-    <div className="fixed top-[72px] right-4 z-15 flex items-start gap-2.5 pointer-events-none">
-      <div className="glass pointer-events-auto flex flex-col gap-1 p-1.5 rounded-2xl">
+    <div className="roster fixed top-[72px] right-4 z-15 flex items-start gap-2.5 pointer-events-none">
+      <div className="camera-tools glass pointer-events-auto flex flex-col gap-1 p-1.5 rounded-2xl">
         <button onClick={() => onZoom(1)} className="w-8 h-8 rounded-lg hover:bg-blue-50 hover:text-blue-600 grid place-items-center cursor-pointer" title="Zoom In">
           <Plus className="w-4 h-4" />
         </button>

@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { NextResponse } from "next/server";
 import { LIFETRAKER_SYSTEM_SCHEMA, isLifeTrakerIntent } from "@/lib/lifetraker-db";
+import { caption } from "@/lib/letterContext";
 import { getWorkforceStatus, pushWebhookEvent } from "@/lib/ssh-prober";
 
 const execFileAsync = promisify(execFile);
@@ -126,7 +127,7 @@ async function syncLiveTelegramAndWork() {
           sender: evt.id,
           senderName: `${VM_SSH[evt.id].name}`,
           target: "group",
-          text: isWorking ? `⚙️ Working: ${evt.task}` : `✅ Update: ${evt.task}`,
+          text: evt.failed ? "Request failed" : isWorking ? `⚙️ Working: ${evt.task}` : `✅ Update: ${evt.task}`,
           time: evt.time || new Date().toTimeString().slice(0, 8),
         });
       }
@@ -167,12 +168,12 @@ interface WorkerReply {
   text: string;
 }
 
-async function askWorkerVm(vmId: WorkerId, prompt: string): Promise<WorkerReply> {
+async function askWorkerVm(vmId: WorkerId, prompt: string, sender: "oracle" | "boss" = "oracle", context=prompt): Promise<WorkerReply> {
   const vm = VM_SSH[vmId];
   const b64 = Buffer.from(prompt, "utf8").toString("base64");
   const remoteCmd = `P=$(echo ${b64} | base64 -d); timeout 90 /data/workspace/hermes-agent/.venv/bin/hermes chat -Q --yolo -q "$P" 2>&1`;
 
-  pushWebhookEvent({ id: vmId, dir: "to_worker", task: prompt.slice(0, 42), progress: 50 });
+  pushWebhookEvent({ id: vmId, from: sender, to: vmId, dir: "to_worker", task: caption({task:context,dir:"to_worker"}), progress: 50 });
   try {
     const { stdout } = await execFileAsync(
       "ssh",
@@ -183,20 +184,20 @@ async function askWorkerVm(vmId: WorkerId, prompt: string): Promise<WorkerReply>
     if (!text) {
       pushWebhookEvent({
         id: vmId,
-        dir: "to_manager",
+        from: vmId, to: sender, dir: "to_manager",
         task: "Worker returned no response",
         progress: 0,
         activity: "degraded",
       });
       return { ok: false, text: `${vm.name} returned no response.` };
     }
-    pushWebhookEvent({ id: vmId, dir: "to_manager", task: "Response received; completion unverified", progress: 100 });
+    pushWebhookEvent({ id: vmId, from: vmId, to: sender, dir: "to_manager", task: caption({task:"Reply · "+text,dir:"to_manager"}), progress: 100 });
     return { ok: true, text };
   } catch (err) {
     const code = err && typeof err === "object" && "code" in err ? ` (${String(err.code)})` : "";
     pushWebhookEvent({
       id: vmId,
-      dir: "to_manager",
+      from: vmId, to: sender, dir: "to_manager",
       task: "Worker request failed",
       progress: 0,
       activity: "degraded",
@@ -253,7 +254,7 @@ async function callOracleLLM(systemPrompt: string, userPrompt: string, jsonMode 
 }
 
 async function runGroupTalk(bossText: string): Promise<{ failures: string[] }> {
-  pushWebhookEvent({ id: "boss", dir: "to_nila", task: `Boss: ${bossText.slice(0, 32)}`, progress: 40 });
+  pushWebhookEvent({ id: "boss", dir: "to_nila", task: caption({task:bossText,dir:"to_nila"}), progress: 40 });
 
   const low = bossText.toLowerCase();
   const chain: { vm: WorkerId; nilaAsk: string; task: string }[] = [];
@@ -349,7 +350,7 @@ async function runGroupTalk(bossText: string): Promise<{ failures: string[] }> {
 
     // 2. That teammate's real AI replies back to Nila in the group
     const workerPrompt = `Recent company group chat:\n${thread.join("\n")}\n\n${step.task}`;
-    const reply = await askWorkerVm(step.vm, workerPrompt);
+    const reply = await askWorkerVm(step.vm, workerPrompt, "oracle", bossText);
     addMsg(
       reply.ok ? step.vm : "system",
       reply.ok ? VM_SSH[step.vm].name : "Orchestrator",
@@ -422,7 +423,7 @@ export async function POST(req: Request) {
       target === "vm1" && isLifeTrakerIntent(text)
         ? `Load skill_view('lifetraker-db') and use /data/workspace/personal-assistant/lifetraker/lifetraker_client.py (get-settings / snapshot first, then the matching update-* or log-* command) to handle: ${text}`
         : text;
-    const reply = await askWorkerVm(target, directPrompt);
+    const reply = await askWorkerVm(target, directPrompt, "boss", text);
     addMsg(
       reply.ok ? target : "system",
       reply.ok ? VM_SSH[target].name : "Orchestrator",
@@ -437,7 +438,7 @@ export async function POST(req: Request) {
     }
     addMsg("system", "Orchestrator", target, "Worker response received; task completion has not been independently verified.");
   } else if (target === "oracle") {
-    pushWebhookEvent({ id: "boss", dir: "to_nila", task: `Ashok: ${text.slice(0, 32)}`, progress: 60 });
+    pushWebhookEvent({ id: "boss", dir: "to_nila", task: caption({task:text,dir:"to_nila"}), progress: 60 });
     let replyText: string;
     try {
       if (isLifeTrakerIntent(text)) {
@@ -476,7 +477,7 @@ export async function POST(req: Request) {
         { status: 502 }
       );
     }
-    pushWebhookEvent({ id: "boss", dir: "to_boss", task: "Nila replied", progress: 100, activity: "ready" });
+    pushWebhookEvent({ id: "boss", dir: "to_boss", task: caption({task:"Nila · "+replyText,dir:"to_boss"}), progress: 100, activity: "ready" });
     addMsg("oracle", "Nila (Oracle Coordinator)", target, replyText);
   } else {
     const result = await runGroupTalk(text);

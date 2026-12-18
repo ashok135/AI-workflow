@@ -31,6 +31,10 @@ export interface BossNode {
 }
 
 export interface FlowEvent {
+  from?: NodeId;
+  to?: NodeId;
+  failed?: boolean;
+  inferred?: boolean;
   id: "boss" | "vm1" | "vm2" | "vm3" | "vm4";
   dir: "to_worker" | "to_manager" | "to_nila" | "to_boss";
   seq: number;
@@ -38,7 +42,19 @@ export interface FlowEvent {
   time?: string;
 }
 
+export interface WorkflowHook {
+  receivedAt: number;
+  id: NodeId;
+  label: string;
+}
 export interface WorkforceStatus {
+  checkedAt?: number;
+  sync?: {
+    checkedAt: number;
+    lastFullSync: number | null;
+    source: string;
+    hook: WorkflowHook | null;
+  };
   timestamp: string;
   boss: BossNode;
   vms: AgentNode[];

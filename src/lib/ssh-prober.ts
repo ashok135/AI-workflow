@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import path from "node:path";
 import { promisify } from "node:util";
-import type { ActivityState, AgentNode, FlowEvent, WorkforceStatus } from "@/types/workforce";
+import type { ActivityState, AgentNode, FlowEvent, WorkflowHook, WorkforceStatus } from "@/types/workforce";
 
 const execFileAsync = promisify(execFile);
 
@@ -78,8 +78,8 @@ export const VMS: VmSpec[] = [
 const globalStore = globalThis as typeof globalThis & {
   __nilaCache?: { ts: number; data: WorkforceStatus | null };
   __nilaPrevActivity?: Record<string, ActivityState>;
-  __nilaLastTgIn?: string;
-  __nilaLastTgOut?: string;
+  __nilaTgLines?: Set<string>;
+  __nilaLastHook?:WorkflowHook;
   __nilaEvents?: FlowEvent[];
   __nilaWebhooks?: Record<string, { task: string; progress: number; activity: ActivityState; ts: number }>;
 };
@@ -87,6 +87,21 @@ const globalStore = globalThis as typeof globalThis & {
 const cache = (globalStore.__nilaCache ??= { ts: 0, data: null });
 const prevActivity = (globalStore.__nilaPrevActivity ??= {});
 const events = (globalStore.__nilaEvents ??= []);
+// More than one worker can finish in the same millisecond.
+function nextSequence() {
+  return Math.max(Date.now(), (events.at(-1)?.seq ?? 0) + 1);
+}
+
+export function recordWorkflowHook(hook:WorkflowHook){
+  globalStore.__nilaLastHook=hook;
+}
+export function lastWorkflowHook(){
+  return globalStore.__nilaLastHook;
+}
+export function recentEvents() {
+  return events.slice(-30);
+}
+
 const webhooks = (globalStore.__nilaWebhooks ??= {});
 
 function deriveTask(
@@ -191,6 +206,9 @@ async function probeVm(vm: VmSpec): Promise<AgentNode> {
   try {
     const stdout = await runVmCommand(vm, vm.cmd, 12000);
     const parts = stdout.trim().split("---").map((s) => s.trim());
+    if (parts.length < (vm.id==="oracle"?6:7) || !parts[0]) {
+      throw new Error("Incomplete status response");
+    }
     const uptime = parts[0] || "running";
     const ram = parts[1] || "?";
     const disk = parts[2] || "?";
@@ -234,6 +252,19 @@ async function probeVm(vm: VmSpec): Promise<AgentNode> {
       error && typeof error === "object" && "code" in error
         ? String(error.code)
         : error instanceof Error ? error.name : "unknown";
+    // Do not expose raw SSH stderr, keys or connection strings to the browser.
+    const stderr = error && typeof error==="object" && "stderr" in error ? String(error.stderr) : "";
+    const reason =
+      errorCode==="ENOENT" ? (vm.transport==="oracle_wsl"?"Windows Subsystem for Linux unavailable":"SSH client unavailable") :
+      /Bad owner or permissions|Bad configuration option/i.test(stderr)?"SSH configuration rejected":
+      /host key verification failed/i.test(stderr)?"SSH host identity unverified":
+      /permission denied/i.test(stderr)?"SSH authentication failed":
+      /could not resolve hostname/i.test(stderr)?"SSH host lookup failed":
+      /timed out/i.test(stderr)?"SSH connection timed out":
+      /connection refused/i.test(stderr)?"SSH connection refused":
+      /network is unreachable/i.test(stderr)?"SSH network unreachable":
+      error instanceof Error && error.message==="Incomplete status response"?error.message:
+      `SSH probe failed (${errorCode})`;
     return {
       id: vm.id,
       name: vm.name,
@@ -247,11 +278,11 @@ async function probeVm(vm: VmSpec): Promise<AgentNode> {
       activity,
       task,
       progress,
-      uptime: "paused",
+      uptime: "Unknown",
       ram: "-",
       disk: "-",
-      extra: "offline",
-      logs: [`SSH probe failed (${errorCode})`],
+      extra: "unreachable",
+      logs: [reason],
     };
   }
 }
@@ -259,12 +290,14 @@ async function probeVm(vm: VmSpec): Promise<AgentNode> {
 export function pushWebhookEvent(payload: {
   id?: string;
   dir?: FlowEvent["dir"];
+  from?: FlowEvent["from"];
+  to?: FlowEvent["to"];
   task?: string;
   progress?: number;
   activity?: ActivityState;
 }) {
   const time = new Date().toTimeString().slice(0, 8);
-  const seq = Date.now();
+  const seq = nextSequence();
   if (payload.id === "oracle" || payload.id === "vm1" || payload.id === "vm2" || payload.id === "vm3" || payload.id === "vm4") {
     webhooks[payload.id] = {
       task: payload.task || "Working",
@@ -277,6 +310,9 @@ export function pushWebhookEvent(payload: {
     events.push({
       id: payload.id,
       dir: payload.dir || "to_worker",
+      from: payload.from,
+      to: payload.to,
+      failed: payload.activity === "degraded",
       seq,
       task: payload.task || "Task update",
       time,
@@ -307,23 +343,32 @@ export async function getWorkforceStatus(): Promise<WorkforceStatus> {
 
   for (const vm of vms) {
     const prev = prevActivity[vm.id];
-    if (vm.id === "oracle") {
-      const inLine = vm.logs.filter((l) => l.includes("inbound message")).at(-1);
-      const outLine = vm.logs.filter((l) => l.includes("Sending response")).at(-1);
-      if (inLine && globalStore.__nilaLastTgIn && inLine !== globalStore.__nilaLastTgIn) {
-        events.push({ id: "boss", dir: "to_nila", seq: Date.now() + 1, task: "Ashok -> Nila (Telegram)" });
+    if (vm.id === "oracle" && vm.connectivity === "reachable") {
+      // Baseline the first healthy sample, then preserve order across overlapping log tails.
+      const initialized = !!globalStore.__nilaTgLines;
+      const seen = (globalStore.__nilaTgLines ??= new Set<string>());
+      for (const line of vm.logs) {
+        const inbound = line.includes("inbound message");
+        if ((!inbound && !line.includes("Sending response")) || seen.has(line)) continue;
+        seen.add(line);
+        if (seen.size > 128) seen.delete(seen.values().next().value!);
+        if (initialized) {
+          events.push({
+            id: "boss",
+            dir: inbound ? "to_nila" : "to_boss",
+            seq: nextSequence(),
+            task: inbound ? "Ashok -> Nila (Telegram)" : "Nila -> Ashok (Reply)",
+          });
+        }
       }
-      if (outLine && globalStore.__nilaLastTgOut && outLine !== globalStore.__nilaLastTgOut) {
-        events.push({ id: "boss", dir: "to_boss", seq: Date.now() + 2, task: "Nila -> Ashok (Reply)" });
-      }
-      if (inLine) globalStore.__nilaLastTgIn = inLine;
-      if (outLine) globalStore.__nilaLastTgOut = outLine;
     }
-    if (prev && prev !== vm.activity && (vm.id === "vm1" || vm.id === "vm2" || vm.id === "vm3" || vm.id === "vm4")) {
+    // Webhook-driven activity already has its own message pair.
+    const lastUpdate = webhooks[vm.id]?.ts ?? 0;
+    if (vm.id !== "oracle" && Date.now() - lastUpdate > 65_000 && prev && prev !== vm.activity) {
       if (vm.activity === "working") {
-        events.push({ id: vm.id, dir: "to_worker", seq: Date.now(), task: vm.task });
+        events.push({ id: vm.id, dir: "to_worker", seq: nextSequence(), inferred: true, task: vm.task });
       } else if (prev === "working") {
-        events.push({ id: vm.id, dir: "to_manager", seq: Date.now(), task: vm.task });
+        events.push({ id: vm.id, dir: "to_manager", seq: nextSequence(), inferred: true, task: vm.task });
       }
     }
     prevActivity[vm.id] = vm.activity;
@@ -332,16 +377,17 @@ export async function getWorkforceStatus(): Promise<WorkforceStatus> {
   if (events.length > 30) events.splice(0, events.length - 30);
 
   const data: WorkforceStatus = {
+    checkedAt:Date.now(),
     timestamp: new Date().toTimeString().slice(0, 8),
     boss: {
       id: "boss",
       name: "Ashok (Boss)",
       role: "Owner · Telegram @AshokS135",
       status: "online",
-      task: "Connected via Telegram @n8nashokbot",
+      task: "Telegram · @n8nashokbot",
     },
     vms,
-    events: events.slice(-10),
+    events: recentEvents(),
   };
   cache.ts = Date.now();
   cache.data = data;
