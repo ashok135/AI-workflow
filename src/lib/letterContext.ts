@@ -9,6 +9,11 @@ export function caption(event: Pick<FlowEvent, "task" | "failed" | "dir">) {
     .replace(/^@\w+\s*/, "")
     .replace(/\s+/g, " ")
     .trim();
+  const job = task.match(/^([\w.-]+): JOB_TYPE:\s*([\w-]+)/i);
+  const cleaned = task.match(/^cleaned \([^)]+\): ([\w.-]+)$/);
+  const readable = (value: string) => value.replace(/[_-]+/g, " ").slice(0, 42);
+  if (job) return readable(job[2]) + " · " + readable(job[1]);
+  if (cleaned) return "Cleanup · " + readable(cleaned[1]);
   if (!task || task === "Task update")
     return event.dir === "to_worker" ? "New assignment" : "New message";
   if (/Response received; completion unverified/i.test(task))

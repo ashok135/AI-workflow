@@ -24,17 +24,24 @@ export type Letter = {
   message: string;
   failed?: boolean;
   replay?: boolean;
+  time?: string;
 };
 
 function route(e: FlowEvent): Letter | null {
   if (e.inferred) return null;
-  const outward = e.dir === "to_worker" || e.dir === "to_nila";
+  const outward = e.dir === "to_worker" || (e.id === "boss" && e.dir === "to_nila");
   const a = e.id === "boss" ? "boss" : "oracle",
     b = e.id === "boss" ? "oracle" : e.id;
   const from = e.from ?? (outward ? a : b),
-    to = e.to ?? (outward ? b : a);
+    to = e.to ?? (e.dir === "to_boss" ? "boss" : outward ? b : a);
   if (!seats.includes(from) || !seats.includes(to) || from === to) return null;
-  return { from, to, failed: e.failed, message: caption(e) };
+  const result = e.task?.match(/^([\w.-]+) -> ([\w-]+)$/);
+  return {
+    from, to,
+    failed: e.failed || !!result?.[2].startsWith("failed"),
+    message: result ? result[1] + " · " + result[2].replaceAll("_", " ") : caption(e),
+    time: e.time ?? (e.seq >= 1e12 ? new Date(e.seq).toLocaleTimeString() : undefined),
+  };
 }
 
 export function useMail() {
@@ -42,9 +49,11 @@ export function useMail() {
   const [history, setHistory] = useState<Letter[]>([]);
   const seen = useRef(new Set<string>());
   const since = useRef<number | null>(null);
+  const lastLedgerSeq = useRef<number | null>(null);
   const accept = useCallback((batch: FlowEvent[]) => {
     const incoming: Letter[] = [];
     const fresh: Letter[] = [];
+    const baseline = lastLedgerSeq.current;
     for (const e of batch) {
       const letter = route(e);
       if (!letter) continue;
@@ -55,8 +64,10 @@ export function useMail() {
         seen.current.delete(seen.current.values().next().value!);
       incoming.push(letter);
       // Old events still belong in history, but do not play them again on reload.
-      if (!since.current || e.seq < 1e12 || e.seq >= since.current)
-        fresh.push(letter);
+      if (e.seq < 1e12) {
+        lastLedgerSeq.current = Math.max(lastLedgerSeq.current ?? 0, e.seq);
+        if (baseline !== null && e.seq > baseline) fresh.push(letter);
+      } else if (!since.current || e.seq >= since.current) fresh.push(letter);
     }
     if (incoming.length) {
       setHistory((old) => [...incoming].reverse().concat(old).slice(0, 30));
@@ -105,7 +116,8 @@ export function useMail() {
     finish,
     history,
     accept,
-    waiting: queue.length,
+    waiting: Math.max(0, queue.length - 1),
+    next: queue[1],
     replay: (l: Letter) =>
       setQueue((q) => [
         ...q.filter((i) => !i.replay),
@@ -132,7 +144,7 @@ export function MailBar({ mail }: { mail: MailState }) {
       {open && (
         <section className="history">
           <header>
-            Recent message routes
+            Recent requests & updates
             <button aria-label="Close history" onClick={() => setOpen(false)}>
               <X size={16} />
             </button>
@@ -149,15 +161,18 @@ export function MailBar({ mail }: { mail: MailState }) {
               }}
             >
               <Play size={13} />
-              <RouteText item={item} />
+              <span className="request-info">
+                <strong>{item.message}</strong>
+                <small><RouteText item={item} /> {item.time}</small>
+              </span>
             </button>
           ))}
         </section>
       )}
       <button
         className="historyButton"
-        title="Recent message routes"
-        aria-label="Recent message routes"
+        title="Recent requests & updates"
+        aria-label="Recent requests & updates"
         onClick={() => setOpen(!open)}
       >
         <History size={18} />
@@ -171,11 +186,11 @@ export function MailBar({ mail }: { mail: MailState }) {
             <RouteText item={current} />
           </>
         ) : (
-          <>Live message flow</>
+          <>No messages in transit</>
         )}
       </div>
       {current && waiting > 0 && (
-        <span className="live-queue">{waiting} in queue</span>
+        <span className="live-queue">{waiting} more {waiting === 1 ? "message" : "messages"} · Next: {mail.next && names[mail.next.to]}</span>
       )}
     </div>
   );

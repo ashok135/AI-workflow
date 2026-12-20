@@ -352,8 +352,16 @@ export function paint(c: CanvasRenderingContext2D, narrow: boolean) {
     box(mx - 17, -32, 35, 22, "#363852");
     r(mx - 15, -30, 31, 2, "#686888");
     r(mx - 15, -13, 31, 1, accent);
-    r(mx - 3, -24, 6, 6, accent);
-    r(mx - 1, -23, 2, 4, white);
+    if (working) {
+      // Moving scan line shows activity, not an invented completion percentage.
+      for (let row = 0; row < 4; row++) {
+        r(mx - 12, -26 + row * 3, [15, 22, 11, 18][row], 1, white);
+      }
+      r(mx - 13, -27 + Math.floor(time * 9) % 12, 26, 2, accent);
+    } else {
+      r(mx - 3, -24, 6, 6, accent);
+      r(mx - 1, -23, 2, 4, white);
+    }
     glow(mx, -15, 20, accent + "44");
     if (i % 3 === 0) plant(-side * 41, -5, 0.65);
     else {

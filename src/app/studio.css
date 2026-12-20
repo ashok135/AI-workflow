@@ -665,3 +665,10 @@
     padding: 0 5px;
   }
 }
+
+.mailbar { max-width: 96vw; }
+.mailbar .history { width: min(380px, 92vw); left: 50%; transform: translateX(-50%); box-sizing: border-box; }
+.mailbar .history .replay { height: auto; text-align: left; padding: 9px 4px; border-top: 1px solid #353856; }
+.request-info { display: grid; gap: 5px; white-space: normal; overflow-wrap: anywhere; }
+.request-info small { display: flex; align-items: center; gap: 6px; color: #aebbd7; }
+.mailbar .live-queue { white-space: normal; }

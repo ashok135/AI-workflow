@@ -302,7 +302,7 @@ export function pushWebhookEvent(payload: {
     webhooks[payload.id] = {
       task: payload.task || "Working",
       progress: Number(payload.progress ?? 50),
-      activity: payload.activity ?? (Number(payload.progress ?? 50) >= 100 ? "ready" : "working"),
+      activity: payload.activity ?? (payload.dir === "to_manager" || Number(payload.progress ?? 50) >= 100 ? "ready" : "working"),
       ts: Date.now(),
     };
   }
