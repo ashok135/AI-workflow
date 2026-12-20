@@ -46,6 +46,9 @@ export default function GroupChatPanel({ open, onClose, data, initialTarget }: G
   const [target, setTarget] = useState<ChatTarget>("group");
   const [currentSession, setCurrentSession] = useState<string>("Session #1");
   const [input, setInput] = useState("");
+  const [hosted, setHosted] = useState(false);
+  const [link, setLink] = useState("");
+  const [syncError, setSyncError] = useState(false);
   const [sending, setSending] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -60,13 +63,18 @@ export default function GroupChatPanel({ open, onClose, data, initialTarget }: G
     const load = async () => {
       try {
         const res = await fetch("/api/chat", { cache: "no-store" });
-        if (res.ok && active) {
+        if (!res.ok) throw new Error("Sync failed");
+        if (active && !sending) {
           const json = await res.json();
+          if (!active) return;
+          setHosted(!!json.hosted);
+          setLink(json.link || "");
+          setSyncError(false);
           setMessages(json.messages ?? []);
           if (json.currentSession) setCurrentSession(json.currentSession);
         }
       } catch {
-        // ignore transient errors
+        if (active) setSyncError(true);
       }
     };
     load();
@@ -79,7 +87,7 @@ export default function GroupChatPanel({ open, onClose, data, initialTarget }: G
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages.length, sending]);
+  }, [messages.at(-1)?.id, sending]);
 
   const startNewSession = async () => {
     if (sending) return;
@@ -98,6 +106,10 @@ export default function GroupChatPanel({ open, onClose, data, initialTarget }: G
   const sendMessage = async () => {
     const text = input.trim();
     if (!text || sending) return;
+    if (hosted) {
+      window.open("https://t.me/n8nashokbot?text="+encodeURIComponent(text), "_blank", "noopener,noreferrer");
+      return;
+    }
     setInput("");
     setMessages((prev) => [
       ...prev,
@@ -181,7 +193,7 @@ export default function GroupChatPanel({ open, onClose, data, initialTarget }: G
               </div>
             </div>
             <div className="flex items-center gap-1 shrink-0">
-              <button
+              <button hidden={hosted} style={hosted ? {display:"none"} : undefined}
                 onClick={startNewSession}
                 className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-[11px] font-bold text-slate-700 cursor-pointer"
                 title="Start New Session"
@@ -238,7 +250,12 @@ export default function GroupChatPanel({ open, onClose, data, initialTarget }: G
             })}
           </div>
 
-          {/* Agent Target Pills */}
+          {syncError && <p role="alert" className="p-3 text-amber-800">Chat sync unavailable. Retrying…</p>}
+          {hosted ? <div className="p-3 text-sm text-slate-700">
+            {link ? <>To see your private messages, send this link code to Nila from your own Telegram. This window will refresh automatically.
+              <a className="block font-bold text-blue-700 mt-2" href={"https://t.me/n8nashokbot?text="+encodeURIComponent(link)} target="_blank" rel="noreferrer">Connect via Telegram ↗</a>
+              <code className="block select-all text-xs mt-2">{link}</code></> : "Live Telegram history · Send opens a draft in Telegram."}
+          </div> : (
           <div className="px-3.5 py-2 border-b border-slate-200/60 bg-slate-50/85 flex items-center gap-1.5 overflow-x-auto">
             {TARGETS.map((t) => {
               const active = target === t.id;
@@ -257,7 +274,7 @@ export default function GroupChatPanel({ open, onClose, data, initialTarget }: G
                 </button>
               );
             })}
-          </div>
+          </div>)}
 
           {/* Messages */}
           <div className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-slate-50/60">
@@ -303,7 +320,7 @@ export default function GroupChatPanel({ open, onClose, data, initialTarget }: G
             <div ref={bottomRef} />
           </div>
 
-          {/* Input */}
+          {!link && (
           <div className="p-3 border-t border-slate-200/80 bg-white/90 flex items-center gap-2.5">
             <input
               value={input}
@@ -314,7 +331,7 @@ export default function GroupChatPanel({ open, onClose, data, initialTarget }: G
                   sendMessage();
                 }
               }}
-              placeholder={`Message ${target === "group" ? "Group (Nila + Team)" : target.toUpperCase()}...`}
+              placeholder={hosted ? "Draft a Telegram message…" : `Message ${target === "group" ? "Group (Nila + Team)" : target.toUpperCase()}...`}
               className="flex-1 bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500"
               disabled={sending}
             />
@@ -326,7 +343,7 @@ export default function GroupChatPanel({ open, onClose, data, initialTarget }: G
             >
               <Send className="w-4 h-4" />
             </button>
-          </div>
+          </div>)}
         </motion.section>
       )}
     </AnimatePresence>

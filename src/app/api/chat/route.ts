@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { createHmac, randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { NextResponse } from "next/server";
@@ -75,7 +77,8 @@ async function syncLiveTelegramAndWork() {
     "  SELECT m.id, m.role, m.content, m.timestamp, m.session_id",
     "  FROM messages m",
     "  JOIN sessions s ON m.session_id = s.id",
-    "  WHERE s.source = 'telegram' AND m.role IN ('user', 'assistant') AND m.content IS NOT NULL AND length(trim(m.content)) > 0",
+    "  WHERE s.source = 'telegram' AND s.chat_type='dm' AND s.chat_id='933397101'",
+    "  AND m.active=1 AND m.tool_calls IS NULL AND m.role IN ('user', 'assistant') AND m.content IS NOT NULL AND length(trim(m.content)) > 0",
     "  ORDER BY m.id DESC LIMIT 16",
     "\"\"\").fetchall()",
     "print(json.dumps([{'id': r[0], 'role': r[1], 'text': r[2], 'ts': r[3], 'sid': r[4]} for r in reversed(rows)]))",
@@ -388,7 +391,42 @@ function isAuthorizedLocalExec(req: Request): boolean {
   return auth === `Bearer ${expected}` || hdr === expected;
 }
 
+async function telegramMirror() {
+  const jar = await cookies();
+  const secret = process.env.ORACLE_API_TOKEN;
+  const headers = { "Cache-Control": "private, no-store" };
+  if (!secret) return NextResponse.json({error:"Bridge unavailable"}, {status:503, headers});
+  const sign = (value: string) => createHmac("sha256", secret).update("chat:"+value).digest("hex");
+  const [id, expires, signature] = (jar.get("nila-chat")?.value || "").split(".");
+  const linked = !!id && Number(expires)>Date.now() && signature===sign(id+"."+expires);
+  let pending = jar.get("nila-link")?.value;
+  if (!linked && !pending) {
+    pending = randomUUID();
+    jar.set("nila-link", pending, {httpOnly:true, secure:true, sameSite:"strict", maxAge:600});
+  }
+  const code = "Link NilaTrack browser " + sign("link:"+pending).slice(0,20);
+  const locked = () => NextResponse.json({messages:[], hosted:true, link:code, currentSession:"Connect Telegram"}, {headers});
+  if (!linked && !jar.get("nila-link")) return locked();
+  try {
+    const res = await fetch(process.env.ORACLE_API_URL!.replace(/\/+$/, "")+"/api/chat", {
+      headers:{Authorization:"Bearer "+secret}, cache:"no-store", signal:AbortSignal.timeout(7000)
+    });
+    if (!res.ok) throw new Error("Chat unavailable");
+    const rows: (GroupChatMessage & {ts:number})[] = (await res.json()).messages;
+    if (!linked) {
+      if (!rows.some(m => m.sender==="boss" && m.text.trim()===code && m.ts*1000>Date.now()-600000)) return locked();
+      const value = randomUUID()+"."+(Date.now()+86400000);
+      jar.set("nila-chat",value+"."+sign(value),{httpOnly:true,secure:true,sameSite:"strict",maxAge:86400});
+      jar.delete("nila-link");
+    }
+    return NextResponse.json({hosted:true,currentSession:"Telegram · IST",messages:rows.filter(m=>!m.text.startsWith("Link NilaTrack browser "))},{headers});
+  } catch {
+    return NextResponse.json({error:"Telegram sync unavailable"},{status:503,headers});
+  }
+}
+
 export async function GET() {
+  if (process.env.ORACLE_API_URL) return telegramMirror();
   if (!process.env.ORACLE_API_URL) {
     await syncLiveTelegramAndWork();
   }
