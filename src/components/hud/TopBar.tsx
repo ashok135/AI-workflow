@@ -53,12 +53,13 @@ export default function TopBar({
       <button
         onClick={() => onFocus("all")}
         className="brand"
-        title="Full office"
+        title="DeepMinute Studio — Full office"
+        aria-label="DeepMinute Studio"
       >
         <svg viewBox="0 0 32 32" width="32" height="32" fill="#67f1cd">
           <path d="M2 5H12V10H17V15H22V5H30V27H21V22H16V17H11V27H2Z" />
         </svg>
-        NilaTrack
+        DeepMinute Studio
       </button>
       <SyncStatus data={data} failed={syncFailed} />
       <label>

@@ -65,8 +65,9 @@
   background: none;
   border: none;
   font-weight: 800;
-  font-size: 21px;
-  letter-spacing: -0.8px;
+  font-size: 20px;
+  letter-spacing: -0.6px;
+  white-space: nowrap;
   padding: 0;
 }
 .count {
@@ -276,8 +277,8 @@
     display: none;
   }
   .studioNav .brand {
-    font-size: 17px;
-    gap: 4px;
+    font-size: 15px;
+    gap: 5px;
   }
   .count {
     font-size: 11px;
