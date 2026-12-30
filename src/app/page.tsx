@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import OfficeScene from "@/components/three/OfficeScene";
 import TopBar from "@/components/hud/TopBar";
 import InspectorPanel from "@/components/hud/InspectorPanel";
 import LeftWorkerBar from "@/components/hud/LeftWorkerBar";
@@ -16,7 +15,6 @@ import type { NodeId, WorkforceStatus } from "@/types/workforce";
 
 export default function HomePage() {
   const [data, setData] = useState<WorkforceStatus | null>(null);
-  const [three, setThree] = useState(true);
   const [paused, setPaused] = useState(false);
   const mail = useMail();
   const accept = mail.accept;
@@ -24,8 +22,6 @@ export default function HomePage() {
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [focusTarget, setFocusTarget] = useState<NodeId | "all">("all");
   const [focusTrigger, setFocusTrigger] = useState(0);
-  const [zoomSignal, setZoomSignal] = useState(0);
-  const [autoRotate, setAutoRotate] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [chatOpen, setChatOpen] = useState(false);
   const [hermesOpen, setHermesOpen] = useState(false);
@@ -149,35 +145,15 @@ export default function HomePage() {
   );
 
   return (
-    <main
-      className={
-        "relative w-screen h-dvh overflow-hidden " + (three ? "world" : "pixel")
-      }
-    >
-      {three ? (
-        <OfficeScene
-          data={data}
-          letter={mail.current}
-          reading={mail.reading}
-          chat={chatOpen}
-          paused={paused}
-          onFallback={() => setThree(false)}
-          focusTarget={focusTarget}
-          focusTrigger={focusTrigger}
-          zoomSignal={zoomSignal}
-          autoRotate={autoRotate}
-          onSelect={handleFocus}
-        />
-      ) : (
-        <Studio
-          data={data}
-          letter={mail.current}
-          reading={mail.reading}
-          select={handleFocus}
-          chat={chatOpen}
-          paused={paused}
-        />
-      )}
+    <main className="relative w-screen h-dvh overflow-hidden pixel">
+      <Studio
+        data={data}
+        letter={mail.current}
+        reading={mail.reading}
+        select={handleFocus}
+        chat={chatOpen}
+        paused={paused}
+      />
       {mail.current && (
         <Flight
           arrive={mail.arrive}
@@ -187,11 +163,6 @@ export default function HomePage() {
       )}
       <TopBar
         syncFailed={syncFailed}
-        three={three}
-        onSwitch={() => {
-          handleFocus("all");
-          setThree((v) => !v);
-        }}
         paused={paused}
         onPause={() => setPaused((v) => !v)}
         data={data}
@@ -239,12 +210,8 @@ export default function HomePage() {
         open={inspectorOpen}
         onSelect={handleFocus}
         onClose={() => setInspectorOpen(false)}
-        onZoom={(dir) =>
-          setZoomSignal((prev) =>
-            dir > 0 ? Math.abs(prev) + 1 : -(Math.abs(prev) + 1),
-          )
-        }
-        onToggleRotate={() => setAutoRotate((r) => !r)}
+        onZoom={() => {}}
+        onToggleRotate={() => {}}
         onReset={() => handleFocus("all")}
         onOpenChat={(t) => {
           handleFocus("all");

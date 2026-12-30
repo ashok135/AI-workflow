@@ -5,9 +5,11 @@ export const metadata: Metadata = {
   title: "DeepMinute Studio — NilaTrack",
   description:
     "DeepMinute Studio (NilaTrack) — interactive office and workflow command center for Boss, Nila (Oracle), Personal Assistant (VM1), Video Editor (VM2), YouTube Manager (VM3), and n8n Manager (VM4).",
-  verification: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
-    ? { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }
-    : undefined,
+  verification: {
+    google:
+      process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION ||
+      "Frm2ZlmQCvB5XBfIhgDDWV8Emf01oh0QHCIGZDZdNXY",
+  },
 };
 
 export default function RootLayout({

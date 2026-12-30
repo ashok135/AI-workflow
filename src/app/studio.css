@@ -83,10 +83,15 @@
   background: #9095ac;
   flex-shrink: 0;
 }
+@keyframes livePulse {
+  0%, 100% { box-shadow: 0 0 6px #57eac280; opacity: 1; }
+  50% { box-shadow: 0 0 14px #57eac2dd; opacity: 0.78; }
+}
 .dot.Online,
 .dot.Ready {
   background: #57eac2;
   box-shadow: 0 0 8px #57eac260;
+  animation: livePulse 2.2s ease-in-out infinite;
 }
 .dot.Unreachable, .dot.Offline {
   background: #fb8290;

@@ -322,6 +322,29 @@ export function pushWebhookEvent(payload: {
   cache.ts = 0;
 }
 
+function isHousekeepingLog(line: string): boolean {
+  return line.includes("hermes_cli.mem_trim") || line.includes("memory trim:");
+}
+
+function ingestOracleTelegramEvents(oracleLogs: string[], outEvents: FlowEvent[]) {
+  const initialized = !!globalStore.__nilaTgLines;
+  const seen = (globalStore.__nilaTgLines ??= new Set<string>());
+  for (const line of oracleLogs) {
+    const inbound = line.includes("inbound message");
+    if ((!inbound && !line.includes("Sending response")) || seen.has(line)) continue;
+    seen.add(line);
+    if (seen.size > 128) seen.delete(seen.values().next().value!);
+    if (initialized) {
+      outEvents.push({
+        id: "boss",
+        dir: inbound ? "to_nila" : "to_boss",
+        seq: nextSequence(),
+        task: inbound ? "Ashok -> Nila (Telegram)" : "Nila -> Ashok (Reply)",
+      });
+    }
+  }
+}
+
 export async function getWorkforceStatus(): Promise<WorkforceStatus> {
   const oracleUrl = process.env.ORACLE_API_URL?.replace(/\/+$/, "");
   const oracleToken = process.env.ORACLE_API_TOKEN;
@@ -332,7 +355,19 @@ export async function getWorkforceStatus(): Promise<WorkforceStatus> {
       signal: AbortSignal.timeout(18_000),
     });
     if (!res.ok) throw new Error(`Oracle bridge HTTP ${res.status}`);
-    return (await res.json()) as WorkforceStatus;
+    const remote = (await res.json()) as WorkforceStatus;
+    const bridgeEvents = Array.isArray(remote.events) ? [...remote.events] : [];
+    const oracleVm = remote.vms?.find((v) => v.id === "oracle");
+    if (oracleVm && Array.isArray(oracleVm.logs)) {
+      ingestOracleTelegramEvents(oracleVm.logs, bridgeEvents);
+      const meaningfulLogs = oracleVm.logs.filter((l) => l && !isHousekeepingLog(l));
+      oracleVm.logs =
+        meaningfulLogs.length > 0
+          ? meaningfulLogs.slice(-6)
+          : ["24/7 Gateway active · waiting for Telegram messages"];
+    }
+    remote.events = bridgeEvents.slice(-30);
+    return remote;
   }
 
   if (cache.data && Date.now() - cache.ts < 3500) {
@@ -344,23 +379,12 @@ export async function getWorkforceStatus(): Promise<WorkforceStatus> {
   for (const vm of vms) {
     const prev = prevActivity[vm.id];
     if (vm.id === "oracle" && vm.connectivity === "reachable") {
-      // Baseline the first healthy sample, then preserve order across overlapping log tails.
-      const initialized = !!globalStore.__nilaTgLines;
-      const seen = (globalStore.__nilaTgLines ??= new Set<string>());
-      for (const line of vm.logs) {
-        const inbound = line.includes("inbound message");
-        if ((!inbound && !line.includes("Sending response")) || seen.has(line)) continue;
-        seen.add(line);
-        if (seen.size > 128) seen.delete(seen.values().next().value!);
-        if (initialized) {
-          events.push({
-            id: "boss",
-            dir: inbound ? "to_nila" : "to_boss",
-            seq: nextSequence(),
-            task: inbound ? "Ashok -> Nila (Telegram)" : "Nila -> Ashok (Reply)",
-          });
-        }
-      }
+      ingestOracleTelegramEvents(vm.logs, events);
+      const meaningfulLogs = vm.logs.filter((l) => l && !isHousekeepingLog(l));
+      vm.logs =
+        meaningfulLogs.length > 0
+          ? meaningfulLogs.slice(-6)
+          : ["24/7 Gateway active · waiting for Telegram messages"];
     }
     // Webhook-driven activity already has its own message pair.
     const lastUpdate = webhooks[vm.id]?.ts ?? 0;

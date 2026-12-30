@@ -6,8 +6,6 @@ import {
   Cpu,
   Search,
   MessagesSquare,
-  Box,
-  Gamepad2,
   Pause,
   Play,
 } from "lucide-react";
@@ -15,8 +13,6 @@ import type { NodeId, WorkforceStatus } from "@/types/workforce";
 
 interface TopBarProps {
   syncFailed: boolean;
-  three: boolean;
-  onSwitch: () => void;
   paused: boolean;
   onPause: () => void;
   data: WorkforceStatus | null;
@@ -31,8 +27,6 @@ interface TopBarProps {
 
 export default function TopBar({
   syncFailed,
-  three,
-  onSwitch,
   paused,
   onPause,
   data,
@@ -80,13 +74,6 @@ export default function TopBar({
             {paused ? <Play size={16} /> : <Pause size={16} />}
           </button>
         }
-        <button
-          title={three ? "Show pixel office" : "Show 3D office"}
-          onClick={onSwitch}
-        >
-          {three ? <Gamepad2 size={17} /> : <Box size={17} />}
-          <span>{three ? "Pixel" : "3D"}</span>
-        </button>
         <button
           aria-label="Hermes"
           aria-pressed={hermesOpen}
