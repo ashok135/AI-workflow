@@ -7,8 +7,8 @@ export async function GET() {
   await connection();
   return Response.json(
     recentEvents().map(
-      ({ id, dir, seq, from, to, failed, inferred, task }) => ({
-        task: caption({ dir, task, failed }),
+      ({ id, dir, seq, from, to, failed, inferred, task, time }) => ({
+        task: task || caption({ dir, task, failed }),
         id,
         dir,
         seq,
@@ -16,6 +16,7 @@ export async function GET() {
         to,
         failed,
         inferred,
+        time,
       }),
     ),
     { headers: { "Cache-Control": "no-store" } },

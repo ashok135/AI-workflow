@@ -10,7 +10,11 @@ import {
   Mail,
   Play,
   ArrowRight,
+  ArrowLeft,
+  ChevronRight,
   CircleAlert,
+  CheckCircle2,
+  Send,
   History,
   X,
 } from "lucide-react";
@@ -22,6 +26,9 @@ export type Letter = {
   from: NodeId;
   to: NodeId;
   message: string;
+  rawTask: string;
+  dir: FlowEvent["dir"];
+  seq?: number;
   failed?: boolean;
   replay?: boolean;
   time?: string;
@@ -37,11 +44,23 @@ function route(e: FlowEvent): Letter | null {
   if (!seats.includes(from) || !seats.includes(to) || from === to) return null;
   const result = e.task?.match(/^([\w.-]+) -> ([\w-]+)$/);
   return {
-    from, to,
+    from,
+    to,
+    dir: e.dir,
+    seq: e.seq,
+    rawTask: (e.task ?? "").trim(),
     failed: e.failed || !!result?.[2].startsWith("failed"),
     message: result ? result[1] + " · " + result[2].replaceAll("_", " ") : caption(e),
     time: e.time ?? (e.seq >= 1e12 ? new Date(e.seq).toLocaleTimeString() : undefined),
   };
+}
+
+function statusMeta(item: Letter) {
+  if (item.failed) return { label: "Failed", cls: "is-failed", Icon: CircleAlert };
+  if (item.dir === "to_worker") return { label: "Assigned", cls: "is-assigned", Icon: Send };
+  if (item.dir === "to_manager") return { label: "Worker update", cls: "is-done", Icon: CheckCircle2 };
+  if (item.dir === "to_boss") return { label: "Reply to Boss", cls: "is-done", Icon: CheckCircle2 };
+  return { label: "Request to Nila", cls: "is-assigned", Icon: Send };
 }
 
 export function useMail() {
@@ -138,35 +157,110 @@ function RouteText({ item }: { item: Letter }) {
 }
 export function MailBar({ mail }: { mail: MailState }) {
   const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<Letter | null>(null);
   const { current, history, waiting } = mail;
+  const close = () => {
+    setOpen(false);
+    setSelected(null);
+  };
+  const selectedMeta = selected ? statusMeta(selected) : null;
   return (
     <div className="mailbar">
       {open && (
         <section className="history">
           <header>
-            Recent requests & updates
-            <button aria-label="Close history" onClick={() => setOpen(false)}>
+            {selected ? (
+              <button
+                className="history-back"
+                aria-label="Back to list"
+                onClick={() => setSelected(null)}
+              >
+                <ArrowLeft size={15} /> Back
+              </button>
+            ) : (
+              <span>Recent requests &amp; updates ({history.length})</span>
+            )}
+            <button aria-label="Close history" onClick={close}>
               <X size={16} />
             </button>
           </header>
-          {!history.length && <p>No messages recorded yet.</p>}
-          {history.map((item, i) => (
-            <button
-              className="replay"
-              key={i}
-              title={"Replay · " + item.message}
-              onClick={() => {
-                mail.replay(item);
-                setOpen(false);
-              }}
-            >
-              <Play size={13} />
-              <span className="request-info">
-                <strong>{item.message}</strong>
-                <small><RouteText item={item} /> {item.time}</small>
-              </span>
-            </button>
-          ))}
+
+          {selected && selectedMeta ? (
+            <div className="req-detail">
+              <div className="req-detail-top">
+                <span className={"req-badge " + selectedMeta.cls}>
+                  <selectedMeta.Icon size={13} />
+                  {selectedMeta.label}
+                </span>
+                {selected.time && <span className="req-time">{selected.time}</span>}
+              </div>
+
+              <div className="req-route-card">
+                <div>
+                  <small>From</small>
+                  <strong>{names[selected.from]}</strong>
+                </div>
+                <ArrowRight size={16} className="req-arrow" />
+                <div>
+                  <small>To</small>
+                  <strong>{names[selected.to]}</strong>
+                </div>
+              </div>
+
+              <div className="req-block">
+                <label>Summary</label>
+                <p>{selected.message}</p>
+              </div>
+
+              <div className="req-block">
+                <label>What was assigned / Full details</label>
+                <pre className="req-raw">
+                  {selected.rawTask || selected.message || "No extra details recorded."}
+                </pre>
+              </div>
+
+              {selected.seq !== undefined && (
+                <div className="req-meta-row">
+                  <span>Event ID: #{selected.seq}</span>
+                  <span>Direction: {selected.dir}</span>
+                </div>
+              )}
+
+              <button
+                className="req-replay-btn"
+                onClick={() => {
+                  mail.replay(selected);
+                  close();
+                }}
+              >
+                <Play size={14} /> Replay on office
+              </button>
+            </div>
+          ) : (
+            <div className="history-list">
+              {!history.length && <p>No messages recorded yet.</p>}
+              {history.map((item, i) => {
+                const m = statusMeta(item);
+                return (
+                  <button
+                    className="replay"
+                    key={item.seq ? `${item.seq}-${i}` : i}
+                    title={"Open details · " + item.message}
+                    onClick={() => setSelected(item)}
+                  >
+                    <span className={"req-dot " + m.cls} aria-hidden="true" />
+                    <span className="request-info">
+                      <strong>{item.message}</strong>
+                      <small>
+                        <RouteText item={item} /> {item.time ? "· " + item.time : ""}
+                      </small>
+                    </span>
+                    <ChevronRight size={15} className="req-chev" />
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </section>
       )}
       <button
